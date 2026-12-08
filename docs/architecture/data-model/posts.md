@@ -260,3 +260,20 @@ detail answer, a timeline or X API page listing the stored post, a manual
 fetch, or a review that read the status after the mark was set. Another
 account's run, a promoted post and a post already deleted (`deleted_at`) are
 never marked.
+
+Pooled statuses and the own accounts' reposts carry the same kind of mark:
+`x_statuses.upstream_deleted_at` is when X was found no longer to have a
+status of the pool, and `x_reposts.upstream_deleted_at` when it no longer had
+an own account's repost (undone, or its account gone). Only the
+[reference archive](../sources/x-accounts.md#reference-archive) import sets
+them, on a status or repost without one; a status takes the time of the
+archive's check that found it gone. Any later answer that carries the status
+or the repost clears its mark: a timeline, manual fetch or detail answer that
+quotes, answers, reposts or lists the status, or lists the repost. The
+startup fill of the pool from stored quotes asks X nothing and keeps the
+mark. Public reads leave out a repost with a mark, or of a status with one,
+unless `posts_show_deleted` shows deleted posts, and then mark it with
+`deletedOnX` (see
+[Post archive kinds](../public-api/calendar-and-archives.md#post-archive-kinds));
+the board's reposting accounts of a post leave out a marked repost the same
+way. A reply's parent with a mark is shown with `deletedOnX` either way.

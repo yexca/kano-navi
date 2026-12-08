@@ -56,8 +56,8 @@ own transaction, and the selected profile media is reconciled with its files
 | `work_cover_lookups`        | Each niconico or Bilibili cover lookup of a Works upload video: outcome, image URL and retry time      |
 | `translations`              | Manual, platform, and machine translations of posts, videos and pooled statuses per target locale      |
 | `translation_states`        | Per-owner machine translation state: source hash and language, last attempt, operator request          |
-| `x_statuses`                | X status pool: related accounts' statuses, statuses own posts quote, repost or answer                  |
-| `x_reposts`                 | The own X accounts' reposts: reposted status, account, author, first sighting and first known own ID   |
+| `x_statuses`                | X status pool: related accounts' statuses, statuses own posts quote, repost or answer; deletion mark   |
+| `x_reposts`                 | The own X accounts' reposts: status, account, author, first sighting, first own ID, deletion mark      |
 | `x_repost_ids`              | Every known own status ID of a repost, with its original status, account and first sighting            |
 | `bilibili_statuses`         | The Bilibili status pool: dynamics own forwards forward; never public                                  |
 | `alert_incidents`           | [Operator alert](../alerts.md#incidents) incidents: rule, subject, severity, detail, status, ack time  |

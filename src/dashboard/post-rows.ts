@@ -76,31 +76,3 @@ export function packPostWall(
   }
   return { columns: width, places, height: Math.max(0, ...ends) }
 }
-
-/** A brief post's wording, at most this wide in Latin letters. */
-export const BRIEF_POST_WIDTH = 90
-
-/** A brief post's wording has at most this many lines. */
-export const BRIEF_POST_LINES = 3
-
-// East Asian wide letters (CJK, kana, Hangul, their punctuation and
-// fullwidth forms) and emoji.
-const WIDE_CHARACTER =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303F\uFF01-\uFF60\uFFE0-\uFFE6]|\p{Extended_Pictographic}/u
-
-/**
- * Whether wording is short enough for a brief post's larger type: up to
- * BRIEF_POST_LINES lines and BRIEF_POST_WIDTH, where a CJK character or an
- * emoji counts twice. Empty wording is not brief.
- */
-export function isBriefWording(text: string): boolean {
-  const wording = text.trim()
-  if (!wording || wording.split("\n").length > BRIEF_POST_LINES) return false
-  let width = 0
-  for (const character of wording) {
-    if (character === "\n") continue
-    width += WIDE_CHARACTER.test(character) ? 2 : 1
-    if (width > BRIEF_POST_WIDTH) return false
-  }
-  return true
-}

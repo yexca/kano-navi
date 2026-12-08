@@ -27,7 +27,11 @@ func PublicPostItem(item sqlite.PostItem) map[string]any {
 	ownReposts := make([]map[string]any, 0, len(item.OwnReposts))
 	for _, r := range item.OwnReposts {
 		if xHandle.MatchString(r.Account) {
-			ownReposts = append(ownReposts, map[string]any{"accountHandle": r.Account, "repostedAt": r.RepostedAt})
+			entry := map[string]any{"accountHandle": r.Account, "repostedAt": r.RepostedAt}
+			if r.DeletedOnX {
+				entry["deletedOnX"] = true
+			}
+			ownReposts = append(ownReposts, entry)
 		}
 	}
 	out["ownReposts"] = ownReposts
@@ -41,10 +45,14 @@ func publicRepost(r sqlite.PostRepost) map[string]any {
 	if xHandle.MatchString(r.Account) {
 		account = r.Account
 	}
-	return map[string]any{
+	out := map[string]any{
 		"kind": sqlite.PostKindRepost, "id": r.ID, "accountHandle": account, "accountUrl": r.AccountURL,
 		"repostedAt": r.RepostedAt, "status": publicStatus(&r.Status),
 	}
+	if r.DeletedOnX {
+		out["deletedOnX"] = true
+	}
+	return out
 }
 
 // publicStatus is a pooled X status shown with an archive item: a quote's
@@ -60,6 +68,9 @@ func publicStatus(s *sqlite.PostStatus) any {
 		return nil
 	}
 	out["authorAvatarUrl"] = value(s.AvatarURL)
+	if s.DeletedOnX {
+		out["deletedOnX"] = true
+	}
 	out["quote"] = publicQuote(s.Quote)
 	return out
 }

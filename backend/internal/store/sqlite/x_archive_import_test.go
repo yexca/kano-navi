@@ -323,7 +323,7 @@ func TestSelfRepostShowsTheOwnPost(t *testing.T) {
 	for _, item := range posts.Items {
 		want := "[]"
 		if item.ID == kindTopLevel {
-			want = "[{Kano " + xsource.SnowflakeTime(arcSelfRT) + "}]"
+			want = "[{Kano " + xsource.SnowflakeTime(arcSelfRT) + " false}]"
 		}
 		if got := fmt.Sprint(item.OwnReposts); got != want && !(want == "[]" && item.OwnReposts == nil) {
 			t.Fatalf("%s own reposts %s, want %s", item.ID, got, want)
@@ -370,5 +370,158 @@ func TestForeignPostLeavesTheRepostListed(t *testing.T) {
 				t.Fatalf("%s: status %+v", step.kind, status)
 			}
 		}
+	}
+}
+
+// Archive deletions on reposts and referenced statuses are recorded on
+// x_reposts and x_statuses (keeping any deletion the board already recorded),
+// stay hidden unless posts_show_deleted is on, and clear when a live sync
+// sees the repost or status again.
+func TestImportXArchiveMarksDeletedRepostsAndStatuses(t *testing.T) {
+	const (
+		liveTarget    = "1930000000000000901"
+		unretweeted   = "1930000000000000902"
+		deletedTarget = "1930000000000000903"
+		knownGoneRT   = "1930000000000000904"
+		ownPostID     = "1930000000000000905"
+		rtLive        = "2108844986987446281"
+		rtUnretweeted = "2108844986987446282"
+		rtDeletedTgt  = "2108844986987446283"
+		rtKnownGone   = "2108844986987446284"
+		rtDeletedSelf = "2108844986987446285"
+	)
+	dir := writeArchive(t, []string{
+		`ALTER TABLE referenced_tweets ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE referenced_tweets ADD COLUMN fetched_at TEXT`,
+		`ALTER TABLE reposts ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE reposts ADD COLUMN upstream_deleted_at TEXT`,
+		`INSERT INTO accounts VALUES('x','kano','active'),('x','gone_acct','archive_only')`,
+		`INSERT INTO posts(id,source,account_handle,published_at,text,url,upstream_kind) VALUES('` + ownPostID + `','x','kano','2026-10-01T00:00:00Z','own wording','https://x.com/kano/status/` + ownPostID + `','top_level')`,
+		`INSERT INTO referenced_tweets(id,author_handle,author_name,published_at,text,url,is_deleted,fetched_at) VALUES
+			('` + liveTarget + `','artist_synthetic','Artist','2026-09-20T00:00:00Z','live target','https://x.com/artist_synthetic/status/` + liveTarget + `',0,'2026-12-05T00:00:00Z'),
+			('` + unretweeted + `','artist_synthetic','Artist','2026-09-21T00:00:00Z','unretweeted target','https://x.com/artist_synthetic/status/` + unretweeted + `',0,'2026-12-05T00:00:00Z'),
+			('` + deletedTarget + `','artist_synthetic','Artist','2026-09-22T00:00:00Z','deleted target','https://x.com/artist_synthetic/status/` + deletedTarget + `',1,'2026-12-06T03:00:00Z'),
+			('` + knownGoneRT + `','artist_synthetic','Artist','2026-09-23T00:00:00Z','known gone target','https://x.com/artist_synthetic/status/` + knownGoneRT + `',0,'2026-12-05T00:00:00Z')`,
+		`INSERT INTO reposts(account_handle,status_id,author_handle,retweet_id,reposted_at,is_deleted,upstream_deleted_at) VALUES
+			('kano','` + liveTarget + `','artist_synthetic','` + rtLive + `',NULL,0,NULL),
+			('kano','` + unretweeted + `','artist_synthetic','` + rtUnretweeted + `',NULL,1,'2026-12-06T20:00:00Z'),
+			('gone_acct','` + deletedTarget + `','artist_synthetic','` + rtDeletedTgt + `',NULL,1,'2026-12-04T08:00:00Z'),
+			('kano','` + knownGoneRT + `','artist_synthetic','` + rtKnownGone + `',NULL,0,NULL),
+			('kano','` + ownPostID + `','kano','` + rtDeletedSelf + `',NULL,1,'2026-12-06T20:05:00Z')`,
+	}, nil)
+
+	s := archiveStore(t)
+	db := s.DB()
+	ctx := context.Background()
+	archiveExec(t, db, `INSERT OR REPLACE INTO app_settings(key,value,updated_at) VALUES('x_accounts','["Kano"]','')`)
+	archiveExec(t, db, `INSERT INTO x_reposts(status_id,account_handle,author_handle,first_seen_at,retweet_id,reposted_at,upstream_deleted_at) VALUES(?,'kano','artist_synthetic','2026-10-01T00:00:00Z',?,'2026-10-01T00:00:00Z','2026-11-01T00:00:00.000Z')`, knownGoneRT, rtKnownGone)
+
+	archive, err := ReadXArchive(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.ImportXArchive(ctx, archive, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.RepostsAdded != 4 || res.RepostsKnown != 1 || res.RepostsMarkedDeleted != 3 {
+		t.Fatalf("first import %+v", res)
+	}
+	for key, want := range map[string]string{
+		liveTarget + ":kano":         "",
+		unretweeted + ":kano":        "2026-12-06T20:00:00.000Z",
+		deletedTarget + ":gone_acct": "2026-12-04T08:00:00.000Z",
+		knownGoneRT + ":kano":        "2026-11-01T00:00:00.000Z",
+		ownPostID + ":kano":          "2026-12-06T20:05:00.000Z",
+	} {
+		parts := strings.Split(key, ":")
+		if got := archiveRow(t, db, `SELECT upstream_deleted_at FROM x_reposts WHERE status_id=? AND account_handle=?`, parts[0], parts[1]); got != want {
+			t.Fatalf("x_reposts %s upstream_deleted_at=%q, want %q", key, got, want)
+		}
+	}
+	for id, want := range map[string]string{
+		liveTarget:    "",
+		unretweeted:   "",
+		deletedTarget: "2026-12-06T03:00:00.000Z",
+	} {
+		if got := archiveRow(t, db, `SELECT upstream_deleted_at FROM x_statuses WHERE id=?`, id); got != want {
+			t.Fatalf("x_statuses %s upstream_deleted_at=%q, want %q", id, got, want)
+		}
+	}
+
+	// Default (posts_show_deleted unset): only the live repost appears, and
+	// the deleted self-repost stays off ownReposts.
+	page, err := s.GetPostTimeline(ctx, "", "", "repost", 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := itemIDs(page.Items); got != "repost:Kano:901" || page.Total != 1 {
+		t.Fatalf("hidden deleted reposts: %s (total %d)", got, page.Total)
+	}
+	ownPosts, err := s.GetPostTimeline(ctx, "", "", "post", 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ownPosts.Items) != 1 || len(ownPosts.Items[0].OwnReposts) != 0 {
+		t.Fatalf("hidden deleted ownReposts: %+v", ownPosts.Items)
+	}
+
+	// With posts_show_deleted='1': every repost appears with its DeletedOnX
+	// flags, and the deleted self-repost appears on ownReposts.
+	archiveExec(t, db, `INSERT OR REPLACE INTO app_settings(key,value,updated_at) VALUES(?,'1','')`, PostsShowDeletedSetting)
+	shown, err := s.GetPostTimeline(ctx, "", "", "repost", 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown.Total != 5 {
+		t.Fatalf("shown deleted reposts total=%d items=%s", shown.Total, itemIDs(shown.Items))
+	}
+	byID := map[string]*PostRepost{}
+	for _, item := range shown.Items {
+		byID[item.Repost.Status.ID] = item.Repost
+	}
+	if byID[liveTarget].DeletedOnX || byID[liveTarget].Status.DeletedOnX {
+		t.Fatalf("live repost marked deleted: %+v", byID[liveTarget])
+	}
+	if !byID[unretweeted].DeletedOnX || byID[unretweeted].Status.DeletedOnX {
+		t.Fatalf("unretweeted repost flags wrong: %+v", byID[unretweeted])
+	}
+	if !byID[deletedTarget].DeletedOnX || !byID[deletedTarget].Status.DeletedOnX {
+		t.Fatalf("deleted target repost flags wrong: %+v", byID[deletedTarget])
+	}
+	ownPosts, err = s.GetPostTimeline(ctx, "", "", "post", 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ownPosts.Items) != 1 || len(ownPosts.Items[0].OwnReposts) != 1 || !ownPosts.Items[0].OwnReposts[0].DeletedOnX {
+		t.Fatalf("shown deleted ownReposts: %+v", ownPosts.Items)
+	}
+
+	// Re-importing is idempotent.
+	again, err := s.ImportXArchive(ctx, archive, false)
+	if err != nil || again.RepostsAdded != 0 || again.RepostsMarkedDeleted != 0 {
+		t.Fatalf("second import %+v err=%v", again, err)
+	}
+
+	// A live sighting clears upstream_deleted_at on both x_reposts and x_statuses.
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = writeXReposts(ctx, tx, "gone_acct", []xsource.Repost{{
+		ID: deletedTarget, Author: "artist_synthetic", RetweetID: rtDeletedTgt,
+		Status: &xsource.Quote{ID: deletedTarget, AuthorHandle: "artist_synthetic", Text: "restored", URL: "https://x.com/artist_synthetic/status/" + deletedTarget},
+	}}, "2026-12-07T00:00:00.000Z"); err != nil {
+		_ = tx.Rollback()
+		t.Fatal(err)
+	}
+	if err = tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if got := archiveRow(t, db, `SELECT upstream_deleted_at FROM x_reposts WHERE status_id=? AND account_handle='gone_acct'`, deletedTarget); got != "" {
+		t.Fatalf("live sighting kept x_reposts.upstream_deleted_at=%q", got)
+	}
+	if got := archiveRow(t, db, `SELECT upstream_deleted_at FROM x_statuses WHERE id=?`, deletedTarget); got != "" {
+		t.Fatalf("live sighting kept x_statuses.upstream_deleted_at=%q", got)
 	}
 }

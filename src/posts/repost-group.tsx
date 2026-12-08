@@ -10,6 +10,7 @@ import { followCardLink } from "@/site/links"
 import { formatJapanTime } from "@/dashboard/format"
 import {
   StatusAvatar,
+  StatusDeletedMark,
   StatusLink,
   StatusThumbs,
   StatusTime,
@@ -42,10 +43,16 @@ function RepostRow({
     status.sourceLanguage,
   )
   const media = statusMedia(status)
+  const linked = !status.deletedOnX
+  const deletedTitle = status.deletedOnX
+    ? t("feed.deletedOnX")
+    : repost.deletedOnX
+      ? t("posts.repostDeletedOnX")
+      : null
   return (
     <article
-      className={`posts-repost link-card${media.length ? " has-thumb" : ""}`}
-      onClick={followCardLink}
+      className={`posts-repost${linked ? " link-card" : ""}${media.length ? " has-thumb" : ""}`}
+      onClick={linked ? followCardLink : undefined}
     >
       <StatusAvatar status={status} />
       <div className="posts-repost-body">
@@ -62,6 +69,9 @@ function RepostRow({
             t={t}
           />
           <TranslationToggle state={wording} t={t} />
+          {deletedTitle ? (
+            <StatusDeletedMark title={deletedTitle} t={t} />
+          ) : null}
         </p>
         {wording.text ? (
           <p className="posts-status-text" lang={wording.lang}>

@@ -137,6 +137,16 @@
   margin: 0 0 0 auto;
 }
 
+.posts-status-head .post-note-deleted {
+  padding: 1px 7px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.posts-status-head .translation-mark + .post-note-deleted {
+  margin-left: 0;
+}
+
 .posts-status-text {
   display: -webkit-box;
   margin: 0;
@@ -395,6 +405,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.posts-own-reposts .post-note-deleted {
+  margin-left: 2px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 /* An account's reposts: a line naming it, then compact rows. */
 .posts-reposts {
   display: grid;
@@ -458,7 +475,7 @@
   grid-template-columns: 24px minmax(0, 1fr) auto;
 }
 
-.posts-repost:hover {
+.posts-repost.link-card:hover {
   border-color: color-mix(in oklab, var(--berry) 45%, transparent);
 }
 

@@ -101,7 +101,10 @@ from another page of the site returns to where you were reading.
   a row on one day gather under one line naming the account, how many and
   when; each reposted post is a compact row with its author, its own date,
   two lines of its words and its first picture, and links to it on X. The
-  first two show, and **Show more** opens the rest.
+  first two show, and **Show more** opens the rest. Reposts that were undone
+  on X, came from deleted accounts or point to deleted posts stay out unless
+  the site shows deleted posts, where each carries the **Deleted** mark and
+  a deleted reposted post drops its link to X.
 - When Kano reposted one of her own posts, the repost shows in **Reposts**
   and **All** at the time she reposted it, and the post itself names each
   repost under it, with the account and when.

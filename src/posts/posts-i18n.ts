@@ -29,6 +29,7 @@ const pageMessages = {
     "posts.showMore": ({ count }: { count: any }) => `再显示 ${count} 条`,
     "posts.showFewer": "收起",
     "posts.openStatus": ({ name }: { name: any }) => `在 X 打开 ${name} 的动态`,
+    "posts.repostDeletedOnX": "已从 X 删除转发",
   },
   ja: {
     "posts.metaTitle": "ポスト · 鹿乃ちゃん何してるか",
@@ -58,6 +59,7 @@ const pageMessages = {
     "posts.showFewer": "折りたたむ",
     "posts.openStatus": ({ name }: { name: any }) =>
       `${name} のポストを X で開く`,
+    "posts.repostDeletedOnX": "リポストは X から削除済み",
   },
   en: {
     "posts.metaTitle": "Posts · What’s Kano Up To?",
@@ -86,6 +88,7 @@ const pageMessages = {
     "posts.showMore": ({ count }: { count: any }) => `Show ${count} more`,
     "posts.showFewer": "Show fewer",
     "posts.openStatus": ({ name }: { name: any }) => `Open ${name}’s post on X`,
+    "posts.repostDeletedOnX": "Repost deleted from X",
   },
 }
 

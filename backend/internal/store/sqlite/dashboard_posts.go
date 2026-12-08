@@ -246,7 +246,7 @@ func (s *Store) mapPost(ctx context.Context, r postRow) (Post, error) {
 func (s *Store) queryRepostedBy(ctx context.Context, id string) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT COALESCE((SELECT o.account_handle FROM posts o
 			WHERE o.source='x' AND o.promoted_at IS NULL AND lower(o.account_handle)=r.account_handle LIMIT 1), r.account_handle)
-		FROM x_reposts r WHERE r.status_id=? ORDER BY julianday(r.first_seen_at), r.account_handle`, id)
+		FROM x_reposts r WHERE r.status_id=? AND (r.upstream_deleted_at IS NULL OR `+showDeletedSQL+`) ORDER BY julianday(r.first_seen_at), r.account_handle`, id)
 	if err != nil {
 		return nil, dbErr(err)
 	}

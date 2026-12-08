@@ -1,10 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import {
-  isBriefWording,
-  packPostWall,
-  postWallCandidates,
-} from "../src/dashboard/post-rows.ts"
+import { packPostWall, postWallCandidates } from "../src/dashboard/post-rows.ts"
 
 test("the post wall lays out three posts in one column, else three per column", () => {
   const cases: [columns: number, available: number, laid: number][] = [
@@ -72,17 +68,4 @@ test("a wall of short posts fills up to the minimum height though its columns en
 test("pixel heights round up so packed posts never overlap", () => {
   const packing = packPostWall([10.2, 10.2, 10.2, 10.2], 2, 16)
   assert.deepEqual(packing.places[2], { column: 0, top: 27, height: 11 })
-})
-
-test("short wording alone is brief, counting CJK and emoji twice", () => {
-  assert.equal(isBriefWording("Good morning…"), true)
-  assert.equal(isBriefWording("おはよう、みんな！今日も一日がんばろうね"), true)
-  assert.equal(isBriefWording("a".repeat(90)), true)
-  assert.equal(isBriefWording("a".repeat(91)), false)
-  assert.equal(isBriefWording("あ".repeat(45)), true)
-  assert.equal(isBriefWording("あ".repeat(46)), false)
-  assert.equal(isBriefWording("🍓".repeat(46)), false)
-  assert.equal(isBriefWording("one\ntwo\nthree"), true)
-  assert.equal(isBriefWording("one\ntwo\nthree\nfour"), false)
-  assert.equal(isBriefWording("   "), false)
 })

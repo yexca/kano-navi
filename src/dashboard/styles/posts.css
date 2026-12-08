@@ -228,14 +228,6 @@
   white-space: pre-wrap;
 }
 
-/* A short post of wording alone reads larger on the board. */
-.post-note.is-brief .post-note-text {
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.6;
-  letter-spacing: 0.005em;
-}
-
 /* A board post shows six lines; Read more opens the rest in a dialog. */
 .post-note-text.is-clamped {
   display: -webkit-box;

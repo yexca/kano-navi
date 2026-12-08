@@ -11,6 +11,7 @@ import { dateKey } from "@/dashboard/format"
 import { shownPost } from "./blocks"
 import {
   StatusAvatar,
+  StatusDeletedMark,
   StatusLink,
   StatusThumbs,
   StatusTime,
@@ -53,8 +54,12 @@ function ReplyParent({
         </ExternalLink>
       </p>
     )
+  const linked = !status.deletedOnX
   return (
-    <div className="posts-parent link-card" onClick={followCardLink}>
+    <div
+      className={`posts-parent${linked ? " link-card" : ""}`}
+      onClick={linked ? followCardLink : undefined}
+    >
       <StatusAvatar status={status} />
       <div className="posts-parent-body">
         <p className="posts-status-head">
@@ -70,6 +75,9 @@ function ReplyParent({
             t={t}
           />
           <TranslationToggle state={wording} t={t} />
+          {status.deletedOnX ? (
+            <StatusDeletedMark title={t("feed.deletedOnX")} t={t} />
+          ) : null}
         </p>
         {wording.text ? (
           <p className="posts-status-text" lang={wording.lang}>
@@ -121,6 +129,9 @@ function OwnReposts({
             locale={locale}
             t={t}
           />
+          {repost.deletedOnX ? (
+            <StatusDeletedMark title={t("posts.repostDeletedOnX")} t={t} />
+          ) : null}
         </li>
       ))}
     </ul>

@@ -65,17 +65,19 @@ type PostItem struct {
 type PostOwnRepost struct {
 	Account    string
 	RepostedAt string
+	DeletedOnX bool
 }
 
 // PostStatus is an X status shown with an archive item: the status a reply
 // answers or a reposted one, from the status pool, or a reposted own post.
 // Its fields follow a quote's (an unavailable status has only its ID, author
-// handle and URL); AvatarURL is its author's ready account avatar, and Quote
-// the status it quotes.
+// handle and URL); AvatarURL is its author's ready account avatar, DeletedOnX
+// marks a status X no longer has, and Quote the status it quotes.
 type PostStatus struct {
 	PostQuote
-	AvatarURL *string
-	Quote     *PostQuote
+	AvatarURL  *string
+	DeletedOnX bool
+	Quote      *PostQuote
 }
 
 // PostRepost is an own account's repost of a pooled status, dated by the
@@ -85,6 +87,7 @@ type PostRepost struct {
 	Account    string
 	AccountURL string
 	RepostedAt string
+	DeletedOnX bool
 	Status     PostStatus
 }
 
@@ -139,7 +142,9 @@ func statusIDSQL(expr string) string {
 
 // repostArmSQL selects the item rows of the own accounts' reposts of pooled
 // statuses and of shown own posts (self reposts, which the pool need not
-// hold). A stored post under the status's ID decides for it: a promoted
+// hold). A repost X no longer has, or whose pooled status X no longer has,
+// stays out unless the operator's posts_show_deleted setting shows deleted
+// posts. A stored post under the status's ID decides for it: a promoted
 // post the wall lists is listed as that post, not again as a repost, and a
 // post the operator hides, a soft-deleted one, one the rules leave out
 // because X no longer has it and an own post no public read lists
@@ -149,7 +154,8 @@ func statusIDSQL(expr string) string {
 var repostArmSQL = `SELECT '` + itemArmRepost + `' AS arm, r.status_id AS id, lower(r.account_handle) AS account, ` + repostInstant + ` AS instant
 	FROM x_reposts r
 	WHERE ` + repostInstant + ` IS NOT NULL AND ` + handleSQL("r.account_handle") + ` AND ` + statusIDSQL("r.status_id") + `
-	AND (EXISTS (SELECT 1 FROM x_statuses rs WHERE rs.id=r.status_id AND ` + handleSQL("rs.author_handle") + `)
+	AND (r.upstream_deleted_at IS NULL OR ` + showDeletedSQL + `)
+	AND (EXISTS (SELECT 1 FROM x_statuses rs WHERE rs.id=r.status_id AND ` + handleSQL("rs.author_handle") + ` AND (rs.upstream_deleted_at IS NULL OR ` + showDeletedSQL + `))
 		OR EXISTS (SELECT 1 FROM posts op WHERE op.id=r.status_id AND ` + ownStatusSQL("op") + ` AND ` + handleSQL("op.account_handle") + `))
 	AND NOT EXISTS (SELECT 1 FROM posts WHERE posts.id=r.status_id AND (
 		hidden_at IS NOT NULL OR deleted_at IS NOT NULL
@@ -173,12 +179,12 @@ func postItemsSQL(kind string) (string, bool) {
 
 // loadOwnReposts reads the own accounts' reposts of the given own posts,
 // keyed by post ID, oldest first, each account as the archive's account list
-// spells it.
+// spells it. Reposts X no longer has follow posts_show_deleted.
 func (s *Store) loadOwnReposts(ctx context.Context, ids []string) (map[string][]PostOwnRepost, error) {
 	out := map[string][]PostOwnRepost{}
 	for _, chunk := range translationChunks(ids) {
-		rows, err := s.db.QueryContext(ctx, `SELECT status_id, lower(account_handle), COALESCE(reposted_at, first_seen_at) FROM x_reposts r
-			WHERE status_id IN (`+placeholders(len(chunk))+`) AND `+repostInstant+` IS NOT NULL
+		rows, err := s.db.QueryContext(ctx, `SELECT status_id, lower(account_handle), COALESCE(reposted_at, first_seen_at), upstream_deleted_at IS NOT NULL FROM x_reposts r
+			WHERE status_id IN (`+placeholders(len(chunk))+`) AND `+repostInstant+` IS NOT NULL AND (r.upstream_deleted_at IS NULL OR `+showDeletedSQL+`)
 			ORDER BY status_id, `+repostInstant+`, account_handle`, idArgs(chunk)...)
 		if err != nil {
 			return nil, dbErr(err)
@@ -186,7 +192,7 @@ func (s *Store) loadOwnReposts(ctx context.Context, ids []string) (map[string][]
 		for rows.Next() {
 			var id string
 			var repost PostOwnRepost
-			if err = rows.Scan(&id, &repost.Account, &repost.RepostedAt); err != nil {
+			if err = rows.Scan(&id, &repost.Account, &repost.RepostedAt, &repost.DeletedOnX); err != nil {
 				_ = rows.Close()
 				return nil, dbErr(err)
 			}

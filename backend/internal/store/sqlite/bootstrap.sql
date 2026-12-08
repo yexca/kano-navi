@@ -542,6 +542,7 @@ CREATE TABLE x_reposts (
     first_seen_at TEXT NOT NULL,
     retweet_id TEXT,
     reposted_at TEXT,
+    upstream_deleted_at TEXT,
     PRIMARY KEY (status_id, account_handle)
   );
 
@@ -563,6 +564,7 @@ CREATE TABLE x_statuses (
     manual_reason TEXT,
     manual_at TEXT,
     demoted_at TEXT,
+    upstream_deleted_at TEXT,
     first_seen_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );

@@ -59,8 +59,10 @@ func poolRaw(q *xsource.Quote) string {
 // quoting post's transaction, and records quotedAt, the quoting post's
 // publication time, when it is newer than the one stored. An unavailable
 // quote carries no status and stores nothing. A status its related author's
-// timeline listed keeps the wording and payload that listing stored.
-func writeQuotedStatus(ctx context.Context, tx *sql.Tx, q *xsource.Quote, quotedAt, now string) error {
+// timeline listed keeps the wording and payload that listing stored. live is
+// whether X just answered with the quote, which clears the status's
+// upstream_deleted_at; a write from a stored payload keeps it.
+func writeQuotedStatus(ctx context.Context, tx *sql.Tx, q *xsource.Quote, quotedAt, now string, live bool) error {
 	if q == nil || q.Unavailable || q.ID == "" || q.AuthorHandle == "" {
 		return nil
 	}
@@ -72,8 +74,9 @@ func writeQuotedStatus(ctx context.Context, tx *sql.Tx, q *xsource.Quote, quoted
 			published_at=COALESCE(x_statuses.published_at,excluded.published_at),url=excluded.url,
 			raw_json=CASE WHEN x_statuses.listed_at IS NULL THEN excluded.raw_json ELSE x_statuses.raw_json END,
 			quoted_at=CASE WHEN x_statuses.quoted_at IS NULL OR julianday(excluded.quoted_at)>julianday(x_statuses.quoted_at) THEN excluded.quoted_at ELSE x_statuses.quoted_at END,
+			upstream_deleted_at=CASE WHEN ? THEN NULL ELSE x_statuses.upstream_deleted_at END,
 			updated_at=excluded.updated_at`,
-		q.ID, q.AuthorHandle, nullable(q.AuthorName), q.Text, nullable(q.PublishedAt), q.URL, poolRaw(q), quotedAt, now, now)
+		q.ID, q.AuthorHandle, nullable(q.AuthorName), q.Text, nullable(q.PublishedAt), q.URL, poolRaw(q), quotedAt, now, now, live)
 	return err
 }
 
@@ -93,6 +96,7 @@ func writeRepliedStatus(ctx context.Context, tx *sql.Tx, q *xsource.Quote, repli
 			raw_json=CASE WHEN x_statuses.listed_at IS NULL THEN excluded.raw_json ELSE x_statuses.raw_json END,
 			quote_json=COALESCE(excluded.quote_json,x_statuses.quote_json),
 			replied_at=CASE WHEN x_statuses.replied_at IS NULL OR julianday(excluded.replied_at)>julianday(x_statuses.replied_at) THEN excluded.replied_at ELSE x_statuses.replied_at END,
+			upstream_deleted_at=NULL,
 			updated_at=excluded.updated_at`,
 		q.ID, q.AuthorHandle, nullable(q.AuthorName), q.Text, nullable(q.PublishedAt), q.URL, poolRaw(q), repliedAt, quoteJSON(q.NestedQuote), now, now)
 	if err != nil {
@@ -219,7 +223,8 @@ func writeXReposts(ctx context.Context, tx *sql.Tx, account string, reposts []xs
 		if _, err = tx.ExecContext(ctx, `INSERT INTO x_reposts(status_id,account_handle,author_handle,retweet_id,first_seen_at,reposted_at) VALUES(?,?,?,?,?,?)
 			ON CONFLICT(status_id,account_handle) DO UPDATE SET author_handle=COALESCE(x_reposts.author_handle,excluded.author_handle),
 				retweet_id=COALESCE(x_reposts.retweet_id,excluded.retweet_id),
-				reposted_at=CASE WHEN x_reposts.reposted_at IS NULL THEN excluded.reposted_at WHEN excluded.retweet_id IS NOT NULL AND x_reposts.retweet_id IS NULL THEN excluded.reposted_at ELSE x_reposts.reposted_at END`,
+				reposted_at=CASE WHEN x_reposts.reposted_at IS NULL THEN excluded.reposted_at WHEN excluded.retweet_id IS NOT NULL AND x_reposts.retweet_id IS NULL THEN excluded.reposted_at ELSE x_reposts.reposted_at END,
+				upstream_deleted_at=NULL`,
 			r.ID, strings.ToLower(account), nullable(r.Author), nullable(retweet), now, repostedAt); err != nil {
 			return false, err
 		}
@@ -238,7 +243,7 @@ func writeXReposts(ctx context.Context, tx *sql.Tx, account string, reposts []xs
 			_, err = tx.ExecContext(ctx, `INSERT INTO x_statuses(id,author_handle,author_name,text,published_at,url,raw_json,reposted_at,quote_json,first_seen_at,updated_at)
 				VALUES(?,?,?,?,?,?,?,?,?,?,?)
 				ON CONFLICT(id) DO UPDATE SET reposted_at=COALESCE(x_statuses.reposted_at,excluded.reposted_at),
-					quote_json=COALESCE(excluded.quote_json,x_statuses.quote_json),updated_at=excluded.updated_at`,
+					quote_json=COALESCE(excluded.quote_json,x_statuses.quote_json),upstream_deleted_at=NULL,updated_at=excluded.updated_at`,
 				q.ID, q.AuthorHandle, nullable(q.AuthorName), q.Text, nullable(q.PublishedAt), q.URL, poolRaw(q), repostedAt, quoteJSON(q.NestedQuote), now, now)
 			if err != nil {
 				return false, err
@@ -398,8 +403,9 @@ const quotedStatusesSQL = `SELECT p.raw_json,p.published_at FROM posts p
 
 // backfillQuotedStatuses fills the pool from the quotes stored posts already
 // hold, mapping each post's raw_json as the source writers do, with no
-// request. It runs on every startup and reads only the posts whose quote the
-// pool lacks, so it is idempotent.
+// request, so a status X no longer has keeps its upstream_deleted_at. It runs
+// on every startup and reads only the posts whose quote the pool lacks, so it
+// is idempotent.
 func backfillQuotedStatuses(ctx context.Context, tx *sql.Tx, now string) error {
 	rows, err := tx.QueryContext(ctx, quotedStatusesSQL)
 	if err != nil {
@@ -425,7 +431,7 @@ func backfillQuotedStatuses(ctx context.Context, tx *sql.Tx, now string) error {
 		if json.Unmarshal([]byte(r.raw), &payload) != nil {
 			continue
 		}
-		if err = writeQuotedStatus(ctx, tx, xsource.QuoteOf(payload), r.publishedAt, now); err != nil {
+		if err = writeQuotedStatus(ctx, tx, xsource.QuoteOf(payload), r.publishedAt, now, false); err != nil {
 			return err
 		}
 	}

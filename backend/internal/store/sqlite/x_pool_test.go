@@ -125,6 +125,55 @@ func TestStartupFillsThePoolFromStoredQuotes(t *testing.T) {
 	}
 }
 
+// The startup fill maps stored payloads without asking X, so a pooled status
+// X no longer has keeps its mark; a quote X answers with clears it.
+func TestStartupFillKeepsAStatusDeletedUpstream(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "database", "kano.sqlite")
+	s, err := OpenStandalone(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	qrt := `{"tweetID":"` + agencyID + `","text":"quoted wording","date_epoch":1760054400,"user_screen_name":"agency_synthetic","user_name":"Agency","tweetURL":"https://x.com/agency_synthetic/status/` + agencyID + `","mediaURLs":[],"media_extended":[]}`
+	if _, err = s.DB().Exec(`INSERT INTO posts(id,source,account_handle,text,published_at,url,raw_json,quote_json) VALUES('1900000000000000125','x','kano','look','2026-10-11T00:00:00.000Z','https://x.com/kano/status/1900000000000000125','{"tweetID":"1900000000000000125","mediaURLs":[],"qrt":` + qrt + `}','{"id":"` + agencyID + `","authorHandle":"agency_synthetic","text":"quoted wording","url":"https://x.com/agency_synthetic/status/` + agencyID + `"}')`); err != nil {
+		t.Fatal(err)
+	}
+	// The status is pooled without the quote's time, so the next startup
+	// fills it again.
+	if _, err = s.DB().Exec(`INSERT INTO x_statuses(id,author_handle,text,url,upstream_deleted_at,first_seen_at,updated_at) VALUES(?,?,?,?,?,?,?)`,
+		agencyID, "agency_synthetic", "quoted wording", "https://x.com/agency_synthetic/status/"+agencyID, "2026-12-01T00:00:00Z", "2026-10-11T00:00:00Z", "2026-10-11T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	if s, err = OpenStandalone(path); err != nil {
+		t.Fatal(err)
+	}
+	var quotedAt, deletedAt sql.NullString
+	err = s.DB().QueryRow(`SELECT quoted_at, upstream_deleted_at FROM x_statuses WHERE id=?`, agencyID).Scan(&quotedAt, &deletedAt)
+	s.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if quotedAt.String != "2026-10-11T00:00:00.000Z" || deletedAt.String != "2026-12-01T00:00:00Z" {
+		t.Fatalf("after the startup fill quoted_at=%v upstream_deleted_at=%v", quotedAt, deletedAt)
+	}
+
+	w, err := OpenWorkflowCore(path, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	live := quotingPost("1900000000000000126", "2026-12-02T00:00:00Z", agencyQuote("quoted wording"))
+	if err = w.WriteXRecent(context.Background(), "kano", xsource.Result{Account: "kano", Posts: []xsource.Post{live}}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err = w.DB().QueryRow(`SELECT upstream_deleted_at FROM x_statuses WHERE id=?`, agencyID).Scan(&deletedAt); err != nil {
+		t.Fatal(err)
+	}
+	if deletedAt.Valid {
+		t.Fatalf("a quote X answered with kept upstream_deleted_at=%q", deletedAt.String)
+	}
+}
+
 // A quoting post whose time does not read is filled once, not rewritten on
 // every later startup.
 func TestStartupFillsAnUnreadableQuoteTimeOnce(t *testing.T) {

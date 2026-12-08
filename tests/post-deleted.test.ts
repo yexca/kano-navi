@@ -145,3 +145,148 @@ test("a post deleted on X is marked and its video still opens the viewer", async
     }
   })
 })
+
+test("deleted reposts and deleted reposted statuses are marked and dead links stay off X", async () => {
+  await withVite(async (load) => {
+    const [
+      { RepostGroup },
+      { postsMessages },
+      { AppSettingsProvider, PageMessagesProvider, useAppSettings },
+    ] = await Promise.all([
+      load("/src/posts/repost-group.tsx"),
+      load("/src/posts/posts-i18n.ts"),
+      load("/src/app-settings.tsx"),
+    ])
+    const makeRepost = (
+      id: string,
+      opts: { repostDeleted?: boolean; statusDeleted?: boolean } = {},
+    ) => ({
+      kind: "repost" as const,
+      id: `repost-example-${id}`,
+      accountHandle: "example",
+      accountUrl: "https://x.example.invalid/example",
+      repostedAt: "2026-10-08T12:00:00+09:00",
+      ...(opts.repostDeleted ? { deletedOnX: true } : {}),
+      status: {
+        id,
+        authorHandle: "artist_synthetic",
+        authorName: "Artist",
+        authorAvatarUrl: null,
+        text: `status ${id}`,
+        publishedAt: "2026-10-07T12:00:00+09:00",
+        url: `https://x.example.invalid/artist_synthetic/status/${id}`,
+        unavailable: false,
+        media: [
+          {
+            id: `x-${id}`,
+            url: `/media/x-${id}?v=synthetic`,
+            status: "ready",
+            sourceUrl: null,
+            kind: "video",
+          },
+        ],
+        translations: {},
+        sourceLanguage: "ja",
+        quote: null,
+        ...(opts.statusDeleted ? { deletedOnX: true } : {}),
+      },
+    })
+    const goneStatus = makeRepost("1900000000000000921", {
+      repostDeleted: true,
+      statusDeleted: true,
+    })
+    const unretweeted = makeRepost("1900000000000000922", {
+      repostDeleted: true,
+    })
+    const live = makeRepost("1900000000000000923")
+    const opened: { items: any[]; index: number }[] = []
+    function Harness() {
+      const { locale, t } = useAppSettings()
+      return createElement(
+        "div",
+        null,
+        createElement(RepostGroup, {
+          reposts: [goneStatus, unretweeted],
+          locale,
+          t,
+          onOpenMedia: (items: any[], index: number) =>
+            opened.push({ items, index }),
+        }),
+        createElement(RepostGroup, {
+          reposts: [live],
+          locale,
+          t,
+          onOpenMedia: (items: any[], index: number) =>
+            opened.push({ items, index }),
+        }),
+      )
+    }
+    const globals = globalThis as any
+    const previous = { act: globals.IS_REACT_ACT_ENVIRONMENT }
+    globals.IS_REACT_ACT_ENVIRONMENT = true
+    let root: Rendered | undefined
+    try {
+      await act(async () => {
+        root = render(
+          createElement(
+            AppSettingsProvider,
+            null,
+            createElement(
+              PageMessagesProvider,
+              { messages: postsMessages },
+              createElement(Harness),
+            ),
+          ),
+        )
+      })
+      const row = (id: string) =>
+        root!.container.querySelector(
+          `li[data-post-id="repost-example-${id}"]`,
+        )!
+
+      // Deleted target status: marked Deleted from X, no X link, video opens without href.
+      const goneRow = row("1900000000000000921")
+      assert.equal(
+        goneRow.querySelector("article")!.classList.contains("link-card"),
+        false,
+      )
+      assert.equal(goneRow.querySelector("a"), null)
+      const goneMark = goneRow.querySelector(".post-note-deleted")!
+      assert.equal(goneMark.textContent, "Deleted")
+      assert.equal(goneMark.getAttribute("title"), "Deleted from X")
+      await click(goneRow.querySelector(".media-opener")!)
+      assert.deepEqual(
+        opened.at(-1)!.items.map((entry) => [entry.kind, entry.href ?? null]),
+        [["video", null]],
+      )
+
+      // Deleted/un-retweeted repost of a live status: keeps live X link and marks Repost deleted from X.
+      const unrtRow = row("1900000000000000922")
+      assert.equal(
+        unrtRow.querySelector("article")!.classList.contains("link-card"),
+        true,
+      )
+      assert.equal(
+        unrtRow.querySelector("a")!.getAttribute("href"),
+        unretweeted.status.url,
+      )
+      const unrtMark = unrtRow.querySelector(".post-note-deleted")!
+      assert.equal(unrtMark.textContent, "Deleted")
+      assert.equal(unrtMark.getAttribute("title"), "Repost deleted from X")
+
+      // Live repost: keeps X link and has no Deleted mark.
+      const liveRow = row("1900000000000000923")
+      assert.equal(liveRow.querySelector(".post-note-deleted"), null)
+      assert.equal(
+        liveRow.querySelector("a")!.getAttribute("href"),
+        live.status.url,
+      )
+
+      for (const locale of ["en", "ja", "zh-CN"] as const)
+        assert.ok(postsMessages[locale]["posts.repostDeletedOnX"], locale)
+    } finally {
+      if (root) await act(async () => root!.unmount())
+      globals.IS_REACT_ACT_ENVIRONMENT = previous.act
+    }
+  })
+})

@@ -32,7 +32,6 @@ import {
   formatRelative,
   formatStamp,
 } from "../format"
-import { isBriefWording } from "../post-rows"
 import { usePostWallLayout } from "./post-wall-layout"
 import { Engagement, PostOpenLink } from "./post-note-parts"
 import { SheetDialog } from "./sheet-dialog"
@@ -778,12 +777,8 @@ export function PostNote({
     />
   )
 
-  // A short post of wording alone takes larger type on the board.
-  const brief =
-    clamp && !media.length && !post.quote && isBriefWording(wording.text)
-
   return (
-    <article className={`post-note${brief ? " is-brief" : ""}`}>
+    <article className="post-note">
       {reposted}
       {head()}
       {hasWording(wording, post.rich) ? (

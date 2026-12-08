@@ -322,7 +322,7 @@ func writeXPostAs(ctx context.Context, tx *sql.Tx, account string, p xsource.Pos
 			return false, err
 		}
 		if own {
-			if err = writeQuotedStatus(ctx, tx, p.Quote, p.PublishedAt, now); err != nil {
+			if err = writeQuotedStatus(ctx, tx, p.Quote, p.PublishedAt, now, true); err != nil {
 				return false, err
 			}
 		}

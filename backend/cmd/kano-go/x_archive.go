@@ -89,8 +89,8 @@ func runXArchiveImport(ctx context.Context, args []string) int {
 	}
 	fmt.Printf("%d posts read: %d added, %d updated (%d moved to their account), %d kept as stored, %d newly marked deleted upstream\n",
 		len(archive.Posts), result.Added, result.Updated, result.Reassigned, result.Kept, result.MarkedDeleted)
-	fmt.Printf("%d reposts read: %d added, %d already known; %d earlier versions of edited posts retired\n",
-		len(archive.Reposts), result.RepostsAdded, result.RepostsKnown, result.Retired)
+	fmt.Printf("%d reposts read: %d added, %d already known, %d newly marked deleted upstream; %d earlier versions of edited posts retired\n",
+		len(archive.Reposts), result.RepostsAdded, result.RepostsKnown, result.RepostsMarkedDeleted, result.Retired)
 	if len(result.ArchiveAccounts) > 0 {
 		fmt.Printf("archive-only accounts added: %s\n", strings.Join(result.ArchiveAccounts, ", "))
 	}

@@ -100,7 +100,8 @@ post.
 
 `kano-go x-archive import -from <directory>` writes the maintainer's reference
 X archive, the `posts/` directory of the `kano_official` collection
-(`ReadXArchive`, `ImportXArchive` and `CopyXArchiveFiles` in
+(`ReadXArchive` in `backend/internal/store/sqlite/x_archive_read.go`, and
+`ImportXArchive` and `CopyXArchiveFiles` in
 `backend/internal/store/sqlite/x_archive_import.go`). Its `posts.sqlite`,
 opened read-only, holds the posts a full crawl of the own accounts found, with
 their media, the statuses they reply to, quote and repost, each account's
@@ -138,6 +139,10 @@ SHA-256 and size.
   status it quotes; a repost of an own post needs no pooled copy and lists
   the post (see
   [Post archive kinds](../public-api/calendar-and-archives.md#post-archive-kinds)).
+  Upstream deletions recorded by the archive on `reposts` (`is_deleted` /
+  `upstream_deleted_at`) and `referenced_tweets` (`is_deleted`) are written to
+  `x_reposts.upstream_deleted_at` and `x_statuses.upstream_deleted_at` where
+  the board has none, keeping any deletion the board already recorded.
 - Media: once the transaction commits, every X image and video asset that is
   not ready and whose file the archive holds takes that file, each in its own
   write, when its size and SHA-256 match the archive's record and it is an
