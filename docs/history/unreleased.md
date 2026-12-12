@@ -21,5 +21,9 @@
 - `kano-go x-archive import` adds the archive's machine translations to the
   locales the board has none for, and `-keep-stored` leaves the posts and
   reposts the board already stores as they are.
+- The backend and the release image build with Go 1.26.12, which fixes
+  `net/http` CPU exhaustion in HTTP/2 trailer handling (GO-2026-7052) and
+  IDNA processing (GO-2026-7051), and HTTP/2 connections through an HTTPS
+  proxy being pooled under the target's authority (GO-2026-7049).
 
 </details>

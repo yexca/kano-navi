@@ -1,6 +1,6 @@
 module github.com/yexca/kano-navi/backend
 
-go 1.26.11
+go 1.26.12
 
 require (
 	golang.org/x/image v0.48.0
