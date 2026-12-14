@@ -4,7 +4,7 @@ go 1.26.12
 
 require (
 	golang.org/x/image v0.48.0
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 	rsc.io/qr v0.2.0
 )
 
