@@ -75,8 +75,14 @@ func TestARunPastItsTimeLimitFailsAndCanBeRetried(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
+	// The time limit is reached once the step runs: a wall-clock deadline could
+	// pass during the claim on a slow runner, before any step failed.
+	ctx, cancel := context.WithCancelCause(context.Background())
+	defer cancel(nil)
+	go func() {
+		<-step.entered
+		cancel(context.DeadlineExceeded)
+	}()
 	_, _ = e.ExecuteRun(ctx, run)
 	got, err := s.GetWorkflowRun(context.Background(), run.ID)
 	if err != nil {
