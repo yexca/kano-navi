@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/yexca/kano-navi/backend/internal/digest"
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	driver "modernc.org/sqlite"
 )
 
@@ -21,11 +22,15 @@ func workflowSQLError(err error) error {
 	var se *driver.Error
 	if errors.As(err, &se) {
 		switch se.Code() & 255 {
-		case 5, 6, 19:
+		case 5, 6:
+			// The database itself is busy, which the cause tells apart from
+			// a run that holds the slot.
+			return fault.Wrap(ErrWorkflowBusy, "", err)
+		case 19:
 			return ErrWorkflowBusy
 		}
 	}
-	return ErrWorkflowStorage
+	return fault.Wrap(ErrWorkflowStorage, "", err)
 }
 func workflowKey(v string) any {
 	if v == "" {
@@ -36,7 +41,7 @@ func workflowKey(v string) any {
 func newWorkflowRunID() (string, error) {
 	b := make([]byte, 16)
 	if _, e := rand.Read(b); e != nil {
-		return "", ErrWorkflowStorage
+		return "", fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return hex.EncodeToString(b), nil
 }
@@ -63,7 +68,7 @@ func (s *Store) CreateWorkflowRun(ctx context.Context, definition WorkflowDefini
 	}
 	n, e := result.RowsAffected()
 	if e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if n == 0 {
 		var existing string
@@ -73,20 +78,20 @@ func (s *Store) CreateWorkflowRun(ctx context.Context, definition WorkflowDefini
 				return s.GetWorkflowRun(ctx, existing)
 			}
 			if !errors.Is(e, sql.ErrNoRows) {
-				return nil, ErrWorkflowStorage
+				return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 			}
 		}
 		return nil, ErrWorkflowBusy
 	}
 	if _, e = tx.ExecContext(ctx, `INSERT INTO sync_runs(source,started_at,status,message,counts_json,triggered_by,job_id) VALUES('workflow',?,'running','','{}',?,?)`, workflowTime(now), trigger, id); e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	lookback, marshalErr := json.Marshal(definition.SourceLookbackDays)
 	if marshalErr != nil {
 		return nil, ErrWorkflowValidation
 	}
 	if _, e = tx.ExecContext(ctx, `UPDATE workflow_runs SET source_lookback_json=? WHERE id=?`, string(lookback), id); e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if len(definition.SourceSync) > 0 {
 		sync, syncErr := json.Marshal(definition.SourceSync)
@@ -94,7 +99,7 @@ func (s *Store) CreateWorkflowRun(ctx context.Context, definition WorkflowDefini
 			return nil, ErrWorkflowValidation
 		}
 		if _, e = tx.ExecContext(ctx, `UPDATE workflow_runs SET source_sync_json=? WHERE id=?`, string(sync), id); e != nil {
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 	}
 	if len(definition.SourceChain) > 0 {
@@ -103,7 +108,7 @@ func (s *Store) CreateWorkflowRun(ctx context.Context, definition WorkflowDefini
 			return nil, ErrWorkflowValidation
 		}
 		if _, e = tx.ExecContext(ctx, `UPDATE workflow_runs SET source_chain_json=? WHERE id=?`, string(chain), id); e != nil {
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 	}
 	if len(definition.FetchWindows) > 0 {
@@ -112,7 +117,7 @@ func (s *Store) CreateWorkflowRun(ctx context.Context, definition WorkflowDefini
 			return nil, ErrWorkflowValidation
 		}
 		if _, e = tx.ExecContext(ctx, `UPDATE workflow_runs SET fetch_windows_json=? WHERE id=?`, string(windows), id); e != nil {
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 	}
 	var stepSchema string
@@ -126,7 +131,7 @@ func (s *Store) CreateWorkflowRun(ctx context.Context, definition WorkflowDefini
 			capability = "x_recent"
 		}
 		if _, e = tx.ExecContext(ctx, `INSERT INTO workflow_run_steps(run_id,step_id,step_order,status,capability) VALUES(?,?,?,'pending',?)`, id, step, order, capability); e != nil {
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 		adapter := ""
 		if enabled, declared := synthetic[step]; declared && !enabled {
@@ -159,12 +164,12 @@ func (s *Store) CreateWorkflowRun(ctx context.Context, definition WorkflowDefini
 		}
 		if adapter != "" {
 			if _, e = tx.ExecContext(ctx, `UPDATE workflow_run_steps SET adapter_capability=? WHERE run_id=? AND step_id=?`, adapter, id, step); e != nil {
-				return nil, ErrWorkflowStorage
+				return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 			}
 		}
 	}
 	if e = tx.Commit(); e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return s.GetWorkflowRun(ctx, id)
 }
@@ -188,7 +193,7 @@ func (s *Store) ClaimWorkflowRun(ctx context.Context, id, owner string, now time
 	var workflowID, trigger string
 	var generation int
 	if e = tx.QueryRowContext(ctx, `SELECT workflow_id,trigger_source,recovery_count FROM workflow_runs WHERE id=?`, id).Scan(&workflowID, &trigger, &generation); e != nil {
-		return WorkflowLease{}, ErrWorkflowStorage
+		return WorkflowLease{}, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	lease := WorkflowLease{id, owner, generation + 1, now.Add(ttl)}
 	if _, e = tx.ExecContext(ctx, `INSERT INTO workflow_leases VALUES('global',?,?,?,?,?)`, id, owner, workflowTime(now), workflowTime(lease.ExpiresAt), lease.Generation); e != nil {
@@ -203,7 +208,7 @@ func (s *Store) ClaimWorkflowRun(ctx context.Context, id, owner string, now time
 		}
 	}
 	if e = tx.Commit(); e != nil {
-		return WorkflowLease{}, ErrWorkflowStorage
+		return WorkflowLease{}, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return lease, nil
 }
@@ -229,7 +234,7 @@ func (s *Store) StartWorkflowStep(ctx context.Context, l WorkflowLease, stepRow 
 	}
 	var cancel sql.NullString
 	if e = tx.QueryRowContext(ctx, `SELECT cancellation_requested_at FROM workflow_runs WHERE id=?`, l.RunID).Scan(&cancel); e != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if cancel.Valid {
 		return 0, ErrWorkflowValidation
@@ -239,16 +244,16 @@ func (s *Store) StartWorkflowStep(ctx context.Context, l WorkflowLease, stepRow 
 	}
 	var attempt int
 	if e = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(attempt_number),0)+1 FROM workflow_step_attempts WHERE step_id=?`, stepRow).Scan(&attempt); e != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if attempt > 100 {
 		return 0, ErrWorkflowValidation
 	}
 	if _, e = tx.ExecContext(ctx, `INSERT INTO workflow_step_attempts(step_id,attempt_number,status,started_at) VALUES(?,?,'running',?)`, stepRow, attempt, workflowTime(now)); e != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if e = tx.Commit(); e != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return attempt, nil
 }
@@ -285,7 +290,7 @@ func (s *Store) FinishWorkflowStep(ctx context.Context, l WorkflowLease, stepRow
 		return e
 	}
 	if e = tx.Commit(); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return nil
 }
@@ -336,14 +341,14 @@ func (s *Store) finishWorkflowRun(ctx context.Context, l WorkflowLease, waiting 
 	}
 	if status == "failed" || status == "cancelled" || status == "blocked" {
 		if _, e = tx.ExecContext(ctx, `UPDATE workflow_step_attempts SET status=?,error_code=?,finished_at=?,duration_ms=MAX(0,CAST(ROUND((julianday(?)-julianday(started_at))*86400000) AS INTEGER)) WHERE status='running' AND step_id IN(SELECT id FROM workflow_run_steps WHERE run_id=?)`, status, ec, workflowTime(now), workflowTime(now), l.RunID); e != nil {
-			return ErrWorkflowStorage
+			return fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 		if _, e = tx.ExecContext(ctx, `UPDATE workflow_run_steps SET status=?,error_code=?,finished_at=? WHERE run_id=? AND status='running'`, status, ec, workflowTime(now), l.RunID); e != nil {
-			return ErrWorkflowStorage
+			return fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 	}
 	if _, e = tx.ExecContext(ctx, `UPDATE workflow_run_steps SET status=?,error_code=?,finished_at=? WHERE run_id=? AND status='pending'`, tail, ec, workflowTime(now), l.RunID); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if e = affected(tx.ExecContext(ctx, `UPDATE workflow_runs SET status=?,error_code=?,finished_at=? WHERE id=? AND status='running'`, status, ec, workflowTime(now), l.RunID)); e != nil {
 		return e
@@ -356,16 +361,16 @@ func (s *Store) finishWorkflowRun(ctx context.Context, l WorkflowLease, waiting 
 		syncStatus = "failed"
 	}
 	if _, e = tx.ExecContext(ctx, `UPDATE sync_runs SET status=?,finished_at=?,message=? WHERE job_id=? AND status='running'`, syncStatus, workflowTime(now), ec, l.RunID); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	// The run's outcome is operator diagnosis. Each write that changes what
 	// the board shows advances the dashboard revision in its own transaction,
 	// so a run that changed nothing leaves open boards alone.
 	if _, e = tx.ExecContext(ctx, `DELETE FROM workflow_leases WHERE run_id=? AND owner_id=? AND generation=?`, l.RunID, l.OwnerID, l.Generation); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if e = tx.Commit(); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return nil
 }
@@ -377,23 +382,23 @@ func (s *Store) RequestWorkflowCancellation(ctx context.Context, id string, now 
 	defer tx.Rollback()
 	result, e := tx.ExecContext(ctx, `UPDATE workflow_runs SET cancellation_requested_at=COALESCE(cancellation_requested_at,?) WHERE id=? AND status IN('queued','running')`, workflowTime(now), id)
 	if e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	n, _ := result.RowsAffected()
 	if n != 1 {
 		return ErrWorkflowNotFound
 	}
 	if _, e = tx.ExecContext(ctx, `UPDATE workflow_run_steps SET status='cancelled',error_code='cancelled',finished_at=? WHERE run_id=? AND status='pending' AND EXISTS(SELECT 1 FROM workflow_runs WHERE id=? AND status='queued')`, workflowTime(now), id, id); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if _, e = tx.ExecContext(ctx, `UPDATE workflow_runs SET status='cancelled',error_code='cancelled',finished_at=? WHERE id=? AND status='queued'`, workflowTime(now), id); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if _, e = tx.ExecContext(ctx, `UPDATE sync_runs SET status='failed',message='cancelled',finished_at=? WHERE job_id=? AND EXISTS(SELECT 1 FROM workflow_runs WHERE id=? AND status='cancelled')`, workflowTime(now), id, id); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if e = tx.Commit(); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return nil
 }
@@ -403,7 +408,7 @@ func (s *Store) WorkflowCancellationRequested(ctx context.Context, id string) (b
 		return false, ErrWorkflowStorage
 	}
 	if e := s.db.QueryRowContext(ctx, `SELECT cancellation_requested_at FROM workflow_runs WHERE id=?`, id).Scan(&v); e != nil {
-		return false, ErrWorkflowStorage
+		return false, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return v.Valid, nil
 }
@@ -429,7 +434,7 @@ func (s *Store) RetryWorkflowRun(ctx context.Context, id string, now time.Time) 
 	}
 	var nretry, npermanent int
 	if e = tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(status='failed' AND retryable=1),0),COALESCE(SUM(status='failed' AND retryable=0 OR status='blocked' AND error_code='capability_not_migrated'),0) FROM workflow_run_steps WHERE run_id=?`, id).Scan(&nretry, &npermanent); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if nretry == 0 || npermanent > 0 {
 		return ErrWorkflowValidation
@@ -440,13 +445,13 @@ func (s *Store) RetryWorkflowRun(ctx context.Context, id string, now time.Time) 
 	// that already read keeps its result.
 	if _, e = tx.ExecContext(ctx, `UPDATE workflow_run_steps SET status='pending',finished_at=NULL WHERE run_id=? AND (status='failed' AND retryable=1 OR status='blocked'
  OR status IN('succeeded','partial') AND step_id NOT IN(`+retrySourceSteps+`) AND step_order>(SELECT MIN(step_order) FROM workflow_run_steps WHERE run_id=? AND status='failed' AND retryable=1 AND step_id IN(`+retrySourceSteps+`)))`, id, id); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if _, e = tx.ExecContext(ctx, `UPDATE sync_runs SET status='running',message='',finished_at=NULL WHERE job_id=?`, id); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if e = tx.Commit(); e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return nil
 }
@@ -458,42 +463,42 @@ func (s *Store) RecoverWorkflowRuns(ctx context.Context, now time.Time) (int, er
 	defer tx.Rollback()
 	// Serialize against heartbeat/claim before inspecting expired ownership.
 	if _, e = tx.ExecContext(ctx, `UPDATE workflow_leases SET acquired_at=acquired_at WHERE scope='global'`); e != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	rows, e := tx.QueryContext(ctx, `SELECT r.id FROM workflow_runs r LEFT JOIN workflow_leases l ON l.run_id=r.id WHERE r.status='running' AND (l.run_id IS NULL OR julianday(l.expires_at)<=julianday(?))`, workflowTime(now))
 	if e != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	ids := []string{}
 	for rows.Next() {
 		var id string
-		if rows.Scan(&id) != nil {
+		if err := rows.Scan(&id); err != nil {
 			rows.Close()
-			return 0, ErrWorkflowStorage
+			return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 		}
 		ids = append(ids, id)
 	}
 	e = rows.Err()
 	rows.Close()
 	if e != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	for _, id := range ids {
 		if _, e = tx.ExecContext(ctx, `UPDATE workflow_step_attempts SET status='failed',error_code='lease_expired',retryable=1,finished_at=?,duration_ms=MAX(0,CAST(ROUND((julianday(?)-julianday(started_at))*86400000) AS INTEGER)) WHERE status='running' AND step_id IN(SELECT id FROM workflow_run_steps WHERE run_id=?)`, workflowTime(now), workflowTime(now), id); e != nil {
-			return 0, ErrWorkflowStorage
+			return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 		if _, e = tx.ExecContext(ctx, `UPDATE workflow_run_steps SET status='pending',error_code='lease_expired',retryable=1,finished_at=NULL WHERE run_id=? AND status='running'`, id); e != nil {
-			return 0, ErrWorkflowStorage
+			return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 		if _, e = tx.ExecContext(ctx, `UPDATE workflow_runs SET status='queued',execution_source='recovery',error_code='lease_expired',recovery_count=recovery_count+1 WHERE id=?`, id); e != nil {
-			return 0, ErrWorkflowStorage
+			return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 		if _, e = tx.ExecContext(ctx, `DELETE FROM workflow_leases WHERE run_id=?`, id); e != nil {
-			return 0, ErrWorkflowStorage
+			return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 	}
 	if e = tx.Commit(); e != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return len(ids), nil
 }
@@ -504,7 +509,7 @@ func (s *Store) NextQueuedWorkflowRun(ctx context.Context) (*WorkflowRun, error)
 		return nil, nil
 	}
 	if e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return s.GetWorkflowRun(ctx, id)
 }

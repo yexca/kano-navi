@@ -37,7 +37,9 @@ Shared response conventions, the session, the overview read and site settings.
 ## Overview
 
 `GET /overview` is the console home. It is read-only, bounded and does no
-external work:
+external work. The console polls it, so it reads through the
+[read-only pool](../backend.md) and answers with the last committed state
+while a run writes:
 
 ```json
 {

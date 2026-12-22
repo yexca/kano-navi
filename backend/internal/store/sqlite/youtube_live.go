@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	ytsource "github.com/yexca/kano-navi/backend/internal/source/youtube"
 )
 
@@ -204,7 +205,7 @@ func (s *Store) SaveLiveProbeSettings(ctx context.Context, settings LiveProbeSet
 	now := workflowTime(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ErrUnavailable
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	values := map[string]string{settingLiveProbeEnabled: flag(settings.Enabled), settingLiveProbeInterval: strconv.Itoa(settings.IntervalMinutes)}
@@ -213,11 +214,11 @@ func (s *Store) SaveLiveProbeSettings(ctx context.Context, settings LiveProbeSet
 	}
 	for key, value := range values {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO app_settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`, key, value, now); err != nil {
-			return ErrUnavailable
+			return fault.Wrap(ErrUnavailable, "", err)
 		}
 	}
-	if tx.Commit() != nil {
-		return ErrUnavailable
+	if err := tx.Commit(); err != nil {
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	return nil
 }
@@ -230,11 +231,11 @@ func (s *Store) LastLiveProbeAt(ctx context.Context) (*time.Time, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	t, err := time.Parse(time.RFC3339Nano, created)
 	if err != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return &t, nil
 }
@@ -458,19 +459,19 @@ func (s *Store) SetLiveProbeStopped(ctx context.Context, id string, stopped bool
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ErrUnavailable
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	var exists int
 	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM videos WHERE id=? AND source='youtube'`, id).Scan(&exists); err != nil {
-		return ErrUnavailable
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	if exists == 0 {
 		return ErrWorkflowNotFound
 	}
 	data, err := readLiveState(ctx, tx)
 	if err != nil {
-		return ErrUnavailable
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	if data.Stopped == nil {
 		data.Stopped = map[string]liveStop{}
@@ -480,8 +481,11 @@ func (s *Store) SetLiveProbeStopped(ctx context.Context, id string, stopped bool
 	} else {
 		delete(data.Stopped, id)
 	}
-	if writeLiveState(ctx, tx, data, now) != nil || tx.Commit() != nil {
-		return ErrUnavailable
+	if err = writeLiveState(ctx, tx, data, now); err == nil {
+		err = tx.Commit()
+	}
+	if err != nil {
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	return nil
 }

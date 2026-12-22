@@ -36,8 +36,9 @@ func (h *Handler) visitorRegion(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Vary", strings.Join(visitorCountryHeaders, ", "))
 	config := visitorRegionConfig{}
 	if h.store != nil {
+		db := h.store.Reader().DB()
 		read := func(key string) string {
-			value, err := llmadmin.GetAppSetting(r.Context(), h.store.DB(), key, "")
+			value, err := llmadmin.GetAppSetting(r.Context(), db, key, "")
 			if err != nil {
 				return ""
 			}

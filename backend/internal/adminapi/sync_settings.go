@@ -12,7 +12,7 @@ import (
 func (a *api) syncSettings(w http.ResponseWriter, r *http.Request) {
 	settings, err := a.Store.SyncSettings(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"settings": settings, "fields": sqlite.SyncSettingSpecs})
@@ -28,7 +28,7 @@ func (a *api) updateSyncSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	settings, err := a.Store.SyncSettings(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	values := map[string]int{}

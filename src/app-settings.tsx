@@ -5,6 +5,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react"
 
 import { createTranslator, localeOptions, type PageMessages } from "@/i18n"
@@ -51,10 +52,22 @@ function writeStored(key: string, value: string) {
   }
 }
 
+/** The first browser language the interface has, matched without its region. */
+function browserLocale(): Locale {
+  for (const language of window.navigator?.languages ?? []) {
+    const primary = language.toLowerCase().split("-")[0]
+    const match = localeOptions.find(
+      (option) => option.value.split("-")[0] === primary,
+    )
+    if (match) return match.value as Locale
+  }
+  return "en"
+}
+
 function readLocale(): Locale {
   if (typeof window === "undefined") return "en"
   const savedLocale = readStored("kano-locale")
-  return isLocale(savedLocale) ? savedLocale : "en"
+  return isLocale(savedLocale) ? savedLocale : browserLocale()
 }
 
 function readContentLanguage(): ContentLanguage {
@@ -63,54 +76,92 @@ function readContentLanguage(): ContentLanguage {
   return isLocale(saved) ? saved : "interface"
 }
 
-function readTheme() {
-  if (typeof window === "undefined") return false
+/** Whether the reader picked the dark theme, or null to follow the system. */
+function readTheme(): boolean | null {
+  if (typeof window === "undefined") return null
   const savedTheme = readStored("kano-theme")
-  if (savedTheme === "dark" || savedTheme === "light") {
-    return savedTheme === "dark"
-  }
-  return window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? false
+  return savedTheme === "dark" || savedTheme === "light"
+    ? savedTheme === "dark"
+    : null
 }
 
+function systemTheme() {
+  return window.matchMedia?.("(prefers-color-scheme: dark)")
+}
+
+function subscribeSystemTheme(onChange: () => void) {
+  const query = systemTheme()
+  query?.addEventListener("change", onChange)
+  return () => query?.removeEventListener("change", onChange)
+}
+
+function useSystemDark() {
+  return useSyncExternalStore(
+    subscribeSystemTheme,
+    () => systemTheme()?.matches ?? false,
+    () => false,
+  )
+}
+
+/** The browser's own chrome takes the shown theme's colour in index.html. */
+function syncThemeColor(isDark: boolean) {
+  // Renderers without a full DOM (tests) have no meta to update.
+  if (typeof document.querySelector !== "function") return
+  const meta = document.querySelector<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  )
+  const color = isDark ? meta?.dataset.dark : meta?.dataset.light
+  if (meta && color) meta.content = color
+}
+
+/**
+ * Defaults follow the browser and the system; storage holds only what the
+ * reader picked, so each setter writes and nothing else does.
+ */
 export function AppSettingsProvider({ children }: { children?: ReactNode }) {
   const [locale, setLocaleState] = useState(readLocale)
   const [contentLanguage, setContentLanguageState] =
     useState(readContentLanguage)
-  const [isDark, setIsDarkState] = useState(readTheme)
+  const [pickedDark, setPickedDark] = useState(readTheme)
+  const systemDark = useSystemDark()
+  const isDark = pickedDark ?? systemDark
 
   const setLocale = useCallback((nextLocale: Locale) => {
-    if (isLocale(nextLocale)) setLocaleState(nextLocale)
+    if (!isLocale(nextLocale)) return
+    setLocaleState(nextLocale)
+    writeStored("kano-locale", nextLocale)
   }, [])
 
   const setContentLanguage = useCallback((next: ContentLanguage) => {
-    if (next === "interface" || isLocale(next)) setContentLanguageState(next)
+    if (next !== "interface" && !isLocale(next)) return
+    setContentLanguageState(next)
+    writeStored("kano-content-locale", next)
   }, [])
 
   const contentLocale =
     contentLanguage === "interface" ? locale : contentLanguage
 
-  const setIsDark = useCallback((nextValue: SetStateAction<boolean>) => {
-    setIsDarkState((current) =>
-      typeof nextValue === "function" ? nextValue(current) : Boolean(nextValue),
-    )
-  }, [])
+  const setIsDark = useCallback(
+    (nextValue: SetStateAction<boolean>) => {
+      const next =
+        typeof nextValue === "function" ? nextValue(isDark) : nextValue
+      setPickedDark(next)
+      writeStored("kano-theme", next ? "dark" : "light")
+    },
+    [isDark],
+  )
 
   const t = useMemo(() => createTranslator(locale), [locale])
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark)
-    writeStored("kano-theme", isDark ? "dark" : "light")
+    syncThemeColor(isDark)
   }, [isDark])
 
   useEffect(() => {
     document.documentElement.lang = locale
     syncFeedLinks(locale)
-    writeStored("kano-locale", locale)
   }, [locale])
-
-  useEffect(() => {
-    writeStored("kano-content-locale", contentLanguage)
-  }, [contentLanguage])
 
   const value = useMemo(
     () => ({

@@ -1,7 +1,7 @@
 import type { Locale, MediaItem, PostStatus, Translator } from "@/types"
 
 import { ExternalLink } from "@/site/links"
-import { mediaSrcSet } from "@/lib/media"
+import { MediaImage } from "@/dashboard/components/media-image"
 import {
   AccountAvatar,
   isPlayable,
@@ -108,13 +108,7 @@ export function StatusThumbs({
           onClick={() => onOpenMedia(media, index)}
           aria-label={`${t("feed.openMedia")} ${index + 1}`}
         >
-          <img
-            src={item.url || undefined}
-            srcSet={mediaSrcSet(item.url, item.width)}
-            sizes="96px"
-            alt={item.alt || ""}
-            loading="lazy"
-          />
+          <MediaImage item={item} sizes="96px" compact t={t} />
           <MediaKindMark kind={item.kind} />
           {rest > 0 && index === shown.length - 1 ? (
             <span className="posts-thumb-more" aria-hidden="true">

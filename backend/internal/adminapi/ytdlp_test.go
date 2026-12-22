@@ -17,8 +17,9 @@ import (
 )
 
 // fakeYTDLPDir, when set in the environment, makes the test binary act as a
-// yt-dlp executable that records its update in that directory.
-const fakeYTDLPDir = "KANO_NAVI_FAKE_YTDLP_DIR"
+// yt-dlp executable that records its update in that directory. yt-dlp gets
+// only listed variables and *_PROXY ones, so the name ends like the latter.
+const fakeYTDLPDir = "KANO_NAVI_FAKE_YTDLP_PROXY"
 
 func TestMain(m *testing.M) {
 	if dir := os.Getenv(fakeYTDLPDir); dir != "" {

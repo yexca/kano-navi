@@ -239,17 +239,17 @@ func (a *Admin) managed(next http.HandlerFunc) http.HandlerFunc {
 func (a *Admin) start(w http.ResponseWriter, _ *http.Request) {
 	secret, err := adminauth.GenerateTOTPSecret(a.random)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+		httpx.InternalError(w, err)
 		return
 	}
 	raw, err := adminauth.ParseTOTPSecret(secret)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+		httpx.InternalError(w, err)
 		return
 	}
 	picture, err := qrsvg.Encode(adminauth.TOTPURI(secret))
 	if err != nil {
-		httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+		httpx.InternalError(w, err)
 		return
 	}
 	a.pending = &enrollment{secret: secret, raw: raw, expiresAt: a.now().Add(EnrollmentLifetime)}
@@ -328,7 +328,7 @@ func (a *Admin) confirm(w http.ResponseWriter, r *http.Request) {
 	}
 	plain, err := json.Marshal(record{Secret: pending.secret, BoundAt: now.UTC()})
 	if err != nil {
-		httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+		httpx.InternalError(w, err)
 		return
 	}
 	sealed, err := secretstore.Encrypt(string(plain), a.secrets)
@@ -338,11 +338,11 @@ func (a *Admin) confirm(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err = a.store.DB().ExecContext(r.Context(), `INSERT INTO app_settings(key,value,updated_at) VALUES(?,?,?)
 		ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`, setting, sealed, sqlite.ISOTime(now)); err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	if err = a.auth.SetStoredSecret(pending.raw, step); err != nil {
-		httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+		httpx.InternalError(w, err)
 		return
 	}
 	a.stored, a.boundAt, a.pending = true, now.UTC(), nil
@@ -366,7 +366,7 @@ func (a *Admin) turnOff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := Reset(r.Context(), a.store.DB()); err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	_ = a.auth.SetStoredSecret(nil, 0)
@@ -380,5 +380,5 @@ func writeSealError(w http.ResponseWriter, err error) {
 		httpx.WriteCode(w, http.StatusServiceUnavailable, "secrets_key_unavailable")
 		return
 	}
-	httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+	httpx.InternalError(w, err)
 }

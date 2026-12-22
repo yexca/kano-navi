@@ -18,6 +18,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/jsvalue"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
@@ -105,7 +106,7 @@ func (e *Extractor) Run(ctx context.Context) (Result, error) {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return Result{Status: "failed", Counts: counts}, ctxErr
 		}
-		return Result{Status: "failed", Counts: counts}, ErrStore
+		return Result{Status: "failed", Counts: counts}, fault.Wrap(ErrStore, "", err)
 	}
 	return Result{Status: scanStatus(counts), Counts: counts}, nil
 }

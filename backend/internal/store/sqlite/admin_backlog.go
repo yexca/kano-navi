@@ -2,8 +2,9 @@ package sqlite
 
 import (
 	"context"
-	"fmt"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // AdminBacklog counts the operator requests that wait for a run. The step
@@ -58,19 +59,36 @@ func videoQueuedSQL(queue string, now time.Time) (string, []any) {
 	return "", nil
 }
 
+// postStateIDsSQL lists the posts whose translation state meets condition, a
+// condition on translation_states. A count that starts from these few IDs
+// looks each post up instead of walking the posts table; the count still
+// applies its own full condition.
+func postStateIDsSQL(condition string) string {
+	return `SELECT owner_id FROM translation_states WHERE owner_type='` + TranslationOwnerPost + `' AND field='text' AND ` + condition
+}
+
+// adminBacklogSQL counts the open operator requests at now. Like
+// adminCountsSQL it is polled and never walks the posts table: extraction
+// and translation requests start from their states, refresh requests from
+// posts_refresh_requested_idx.
+func adminBacklogSQL(now time.Time) (string, []any) {
+	videoRefresh, args := videoQueuedSQL("refresh", now)
+	return `SELECT
+	  (SELECT COUNT(*) FROM posts p LEFT JOIN post_llm_states s ON s.post_id=p.id WHERE p.id IN (SELECT post_id FROM post_llm_states WHERE reprocess_requested=1) AND ` + postQueuedSQL("extraction") + `),
+	  (SELECT COUNT(*) FROM posts p WHERE ` + postQueuedSQL("refresh") + `),
+	  (SELECT COUNT(*) FROM posts p WHERE p.id IN (` + postStateIDsSQL("requested=1") + `) AND ` + postQueuedSQL("translation") + `),
+	  (SELECT COUNT(*) FROM videos v WHERE ` + videoRefresh + `),
+	  (SELECT COUNT(*) FROM videos v WHERE ` + TranslationRequestedSQL(TranslationOwnerVideo, "v") + `)`, args
+}
+
 // AdminBacklog reads the open operator requests at now.
 func (s *Store) AdminBacklog(ctx context.Context, now time.Time) (AdminBacklog, error) {
 	var b AdminBacklog
-	videoRefresh, args := videoQueuedSQL("refresh", now)
-	err := s.db.QueryRowContext(ctx, `SELECT
-	  (SELECT COUNT(*) FROM posts p LEFT JOIN post_llm_states s ON s.post_id=p.id WHERE `+postQueuedSQL("extraction")+`),
-	  (SELECT COUNT(*) FROM posts p WHERE `+postQueuedSQL("refresh")+`),
-	  (SELECT COUNT(*) FROM posts p WHERE `+postQueuedSQL("translation")+`),
-	  (SELECT COUNT(*) FROM videos v WHERE `+videoRefresh+`),
-	  (SELECT COUNT(*) FROM videos v WHERE `+TranslationRequestedSQL(TranslationOwnerVideo, "v")+`)`, args...).Scan(
+	statement, args := adminBacklogSQL(now)
+	err := s.db.QueryRowContext(ctx, statement, args...).Scan(
 		&b.Extraction, &b.PostRefresh, &b.PostTranslation, &b.VideoRefresh, &b.VideoTranslation)
 	if err != nil {
-		return AdminBacklog{}, fmt.Errorf("%w: admin backlog unavailable", ErrUnavailable)
+		return AdminBacklog{}, fault.Wrap(ErrUnavailable, "admin backlog unavailable", err)
 	}
 	return b, nil
 }

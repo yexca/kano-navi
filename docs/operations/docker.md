@@ -126,9 +126,10 @@ docker compose run --rm kano variants
 
 Back up `./data` as described in
 [Backup and recovery](database.md#backup-and-recovery) before starting a new
-image. The first start upgrades the snapshot in place and keeps every record,
-provider and manual decision; provider keys stay readable with the same
-`LLM_SECRETS_KEY`. To roll back, stop the service, restore the `./data` backup
+image. The first start upgrades the snapshot in place, after
+[backing up the database](database.md#backup-before-an-upgrade) beside itself,
+and keeps every record, provider and manual decision; provider keys stay
+readable with the same `LLM_SECRETS_KEY`. To roll back, stop the service, restore the `./data` backup
 taken before the upgrade, set `KANO_IMAGE` to the previous image tag and start
 it again. Only one service may own a snapshot at a time. Upgrade notes for
 each release are in the [release history](../history/index.md).

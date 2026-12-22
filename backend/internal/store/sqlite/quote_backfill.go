@@ -5,9 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	xsource "github.com/yexca/kano-navi/backend/internal/source/x"
 )
 
@@ -34,23 +34,23 @@ func backfillQuotes(ctx context.Context, tx *sql.Tx) error {
 	type row struct{ id, raw, mediaURL string }
 	rows, err := tx.QueryContext(ctx, quotedPostsSQL)
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	found := []row{}
 	for rows.Next() {
 		var r row
 		if err = rows.Scan(&r.id, &r.raw, &r.mediaURL); err != nil {
 			rows.Close()
-			return ErrSchema
+			return fault.Wrap(ErrSchema, "", err)
 		}
 		found = append(found, r)
 	}
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
-	fail := func() error { return fmt.Errorf("%w: quote backfill failed", ErrSchema) }
+	fail := func(cause error) error { return fault.Wrap(ErrSchema, "quote backfill failed", cause) }
 	now := workflowTime(time.Now())
 	changed := false
 	for _, r := range found {
@@ -77,7 +77,7 @@ func backfillQuotes(ctx context.Context, tx *sql.Tx) error {
 		}
 		for id := range quoted {
 			if _, err = tx.ExecContext(ctx, `DELETE FROM media_links WHERE owner_type='post' AND owner_id=? AND role='post-image' AND media_id=?`, r.id, id); err != nil {
-				return fail()
+				return fail(err)
 			}
 		}
 		if id, _, e := mediaIdentity(r.mediaURL); e == nil && quoted[id] {
@@ -86,26 +86,26 @@ func backfillQuotes(ctx context.Context, tx *sql.Tx) error {
 				first = ownURLs[0]
 			}
 			if _, err = tx.ExecContext(ctx, `UPDATE posts SET media_url=? WHERE id=?`, nullable(first), r.id); err != nil {
-				return fail()
+				return fail(err)
 			}
 		}
 		if err = dropQuotedScheduleCandidate(ctx, tx, r.id, quoted); err != nil {
-			return fail()
+			return fail(err)
 		}
 		if _, err = tx.ExecContext(ctx, `DELETE FROM media_links WHERE owner_type='post' AND owner_id=? AND role IN (?,?)`, r.id, roleQuoteImage, roleQuoteVideo); err != nil {
-			return fail()
+			return fail(err)
 		}
 		if err = writeQuoteMedia(ctx, tx, r.id, quote.MediaURLs, quote.MediaKinds, quote.MediaVideoURLs, now); err != nil {
-			return fail()
+			return fail(err)
 		}
 		if _, err = tx.ExecContext(ctx, `UPDATE posts SET quote_json=? WHERE id=?`, quoteJSON(quote), r.id); err != nil {
-			return fail()
+			return fail(err)
 		}
 		changed = true
 	}
 	if changed {
 		if err = bumpRevision(ctx, tx, now); err != nil {
-			return fail()
+			return fail(err)
 		}
 	}
 	return nil

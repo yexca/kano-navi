@@ -159,7 +159,7 @@ func (a *api) videoMerges(w http.ResponseWriter, r *http.Request) {
 func (a *api) videoForms(w http.ResponseWriter, r *http.Request) {
 	items, err := a.Store.BilibiliFormReviews(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
@@ -170,7 +170,7 @@ func (a *api) videoForms(w http.ResponseWriter, r *http.Request) {
 func (a *api) worksConflicts(w http.ResponseWriter, r *http.Request) {
 	items, err := a.Store.WorksMergeConflicts(r.Context(), works.Packaged())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
@@ -181,7 +181,7 @@ func (a *api) worksConflicts(w http.ResponseWriter, r *http.Request) {
 func (a *api) worksRecent(w http.ResponseWriter, r *http.Request) {
 	report, err := a.Store.WorksRecentReport(r.Context(), works.Packaged(), a.Now())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, report)
@@ -196,7 +196,7 @@ func (a *api) uploadMerges(w http.ResponseWriter, r *http.Request) {
 func (a *api) writeMergeSuggestions(w http.ResponseWriter, r *http.Request, only string) {
 	items, err := a.Store.VideoMergeSuggestions(r.Context(), only)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
@@ -294,7 +294,7 @@ func (a *api) readBilibili(w http.ResponseWriter, r *http.Request, bvid string, 
 	account := a.Bilibili.Options.Account
 	state, err := a.Store.BilibiliState(ctx, account)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	upload, next, err := a.Bilibili.FetchVideo(ctx, state, bvid, force)
@@ -304,7 +304,7 @@ func (a *api) readBilibili(w http.ResponseWriter, r *http.Request, bvid string, 
 		return
 	}
 	if _, err = a.Store.WriteBilibiliVideo(ctx, account, upload, next); err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	video, err := a.Store.AdminVideoByID(ctx, upload.BVID)
@@ -429,6 +429,6 @@ func writeVideoError(w http.ResponseWriter, err error) {
 	case errors.Is(err, sqlite.ErrReadOnly):
 		httpx.ReadOnly(w)
 	default:
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 	}
 }

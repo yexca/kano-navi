@@ -2,9 +2,10 @@ package sqlite
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // EventTags are the calendar labels an event may carry. The stored values are
@@ -167,18 +168,18 @@ func (s *Store) RecordEventTag(ctx context.Context, id string, tag *string, now 
 		WHERE id=? AND deleted_at IS NULL AND manual_locked=0 AND tag IS NULL AND COALESCE(tag_source,'')=''`,
 		value, TagSourceTitle, stamp, stamp, id)
 	if err != nil {
-		return false, fmt.Errorf("%w: event tag", ErrUnavailable)
+		return false, fault.Wrap(ErrUnavailable, "event tag", err)
 	}
 	if changed, _ := result.RowsAffected(); changed == 0 {
 		return false, nil
 	}
 	if value != nil {
 		if err = bumpRevision(ctx, tx, stamp); err != nil {
-			return false, fmt.Errorf("%w: revision", ErrUnavailable)
+			return false, fault.Wrap(ErrUnavailable, "revision", err)
 		}
 	}
 	if err = tx.Commit(); err != nil {
-		return false, fmt.Errorf("%w: commit", ErrUnavailable)
+		return false, fault.Wrap(ErrUnavailable, "commit", err)
 	}
 	return true, nil
 }
@@ -194,7 +195,7 @@ func (s *Store) RecordEventTagFailure(ctx context.Context, id string, now time.T
 	if _, err := s.db.ExecContext(ctx, `UPDATE events SET tag_attempted_at=?
 		WHERE id=? AND deleted_at IS NULL AND manual_locked=0 AND tag IS NULL AND COALESCE(tag_source,'')=''`,
 		ISOTime(now), id); err != nil {
-		return fmt.Errorf("%w: event tag", ErrUnavailable)
+		return fault.Wrap(ErrUnavailable, "event tag", err)
 	}
 	return nil
 }

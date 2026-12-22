@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"net/url"
 	"regexp"
 	"slices"
@@ -12,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/japantime"
 )
 
@@ -787,7 +787,7 @@ func (s *Store) MergeEvent(ctx context.Context, id, into string) (AdminEvent, er
 		return AdminEvent{}, sql.ErrNoRows
 	}
 	if err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: event", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "event", err)
 	}
 	if into == "" || into == id {
 		return AdminEvent{}, ErrEventMergeInvalid
@@ -798,11 +798,11 @@ func (s *Store) MergeEvent(ctx context.Context, id, into string) (AdminEvent, er
 		return AdminEvent{}, ErrEventMergeInvalid
 	}
 	if err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: target", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "target", err)
 	}
 	var others int
 	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE merged_into=? AND deleted_at IS NULL AND COALESCE(merge_source,'')<>?`, id, MergeSourceRule).Scan(&others); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: merges", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "merges", err)
 	}
 	if others > 0 {
 		return AdminEvent{}, ErrEventMergeConflict
@@ -813,17 +813,17 @@ func (s *Store) MergeEvent(ctx context.Context, id, into string) (AdminEvent, er
 	}
 	now := ISOTime(time.Now())
 	if _, err = tx.ExecContext(ctx, `UPDATE events SET merged_into=NULL,merge_source=NULL,merge_reason=NULL,merged_at=NULL WHERE merged_into=? AND merge_source=?`, id, MergeSourceRule); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: merges", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "merges", err)
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE events SET merged_into=?,merge_source=?,merge_reason=?,merged_at=? WHERE id=?`,
 		into, MergeSourceManual, mergeReasonManual, now, id); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: event", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "event", err)
 	}
 	if err = bumpRevision(ctx, tx, now); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: revision", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "revision", err)
 	}
 	if err = tx.Commit(); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: commit", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "commit", err)
 	}
 	return s.event(ctx, id)
 }
@@ -843,7 +843,7 @@ func (s *Store) UnmergeEvent(ctx context.Context, id string) (AdminEvent, error)
 		if errors.Is(err, sql.ErrNoRows) {
 			return AdminEvent{}, sql.ErrNoRows
 		}
-		return AdminEvent{}, fmt.Errorf("%w: event", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "event", err)
 	}
 	if !target.Valid || target.String == "" {
 		return AdminEvent{}, ErrEventNotMerged
@@ -851,13 +851,13 @@ func (s *Store) UnmergeEvent(ctx context.Context, id string) (AdminEvent, error)
 	now := ISOTime(time.Now())
 	if _, err = tx.ExecContext(ctx, `UPDATE events SET merged_into=NULL,merge_source=?,merge_reason=?,merged_at=? WHERE id=?`,
 		MergeSourceManual, "unmerged_from:"+target.String, now, id); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: event", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "event", err)
 	}
 	if err = bumpRevision(ctx, tx, now); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: revision", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "revision", err)
 	}
 	if err = tx.Commit(); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: commit", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "commit", err)
 	}
 	return s.event(ctx, id)
 }

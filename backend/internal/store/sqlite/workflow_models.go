@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/source/history"
 )
 
@@ -147,17 +148,17 @@ func (s *Store) workflowTx(ctx context.Context) (*sql.Tx, error) {
 	}
 	tx, e := s.db.BeginTx(ctx, nil)
 	if e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return tx, nil
 }
 func affected(result sql.Result, err error) error {
 	if err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	n, e := result.RowsAffected()
 	if e != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if n != 1 {
 		return ErrLeaseLost

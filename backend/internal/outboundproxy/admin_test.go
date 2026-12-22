@@ -3,6 +3,7 @@ package outboundproxy
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -220,7 +221,7 @@ func TestCorruptStoredSettingsFailClosed(t *testing.T) {
 	}
 	pool := NewPool(store.DB(), testKey)
 	request, _ := http.NewRequest(http.MethodGet, "https://api.example.test/", nil)
-	if _, err := pool.Transport(AreaX).RoundTrip(request); err != ErrUnavailable {
+	if _, err := pool.Transport(AreaX).RoundTrip(request); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err=%v", err)
 	}
 	// An operator save replaces the unreadable value.

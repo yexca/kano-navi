@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/japantime"
 )
 
@@ -158,7 +159,7 @@ func storedTag(tag string) any {
 func newEventID() (string, error) {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
-		return "", fmt.Errorf("%w: identifier", ErrUnavailable)
+		return "", fault.Wrap(ErrUnavailable, "identifier", err)
 	}
 	b[6] = b[6]&0x0f | 0x40
 	b[8] = b[8]&0x3f | 0x80
@@ -171,7 +172,7 @@ func (s *Store) eventTx(ctx context.Context) (*sql.Tx, error) {
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("%w: transaction", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "transaction", err)
 	}
 	return tx, nil
 }
@@ -205,7 +206,7 @@ func (s *Store) CreateManualEvent(ctx context.Context, input EventInput) (AdminE
 	}
 	var exists int
 	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE id=? OR (source='manual' AND source_item_id=? AND source_key=?)`, id, id, id).Scan(&exists); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: event lookup", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "event lookup", err)
 	}
 	if exists > 0 {
 		return AdminEvent{}, ErrEventExists
@@ -222,23 +223,23 @@ func (s *Store) CreateManualEvent(ctx context.Context, input EventInput) (AdminE
 		id, id, id, strings.TrimSpace(input.Title), nullIfEmpty(input.Detail), input.StartsOn, nullIfEmpty(input.StartsAt), nullIfEmpty(input.EndsAt), saleEndsOn(eventType, input.EndsOn),
 		input.precision(), nullIfEmpty(input.Status), eventType, storedTag(input.Tag), manualTagSource(input.Tag), nullIfEmpty(input.URL), now, now, raw,
 		PrimaryPlatform(platforms), EncodePlatforms(platforms)); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: event", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "event", err)
 	}
 	if err = upsertEventSource(ctx, tx, id, "manual", id, id, nullIfEmpty(input.URL), raw, now); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: source", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "source", err)
 	}
 	if input.CancellationStatus == "manual_confirmed" {
 		if _, err = tx.ExecContext(ctx, `UPDATE events SET cancellation_status='manual_confirmed',cancellation_source='manual',cancellation_reason=?,
  cancellation_evidence=NULL,cancellation_source_item_id=NULL,cancellation_confidence=NULL,cancellation_at=?,updated_at=? WHERE id=?`,
 			strings.TrimSpace(input.CancellationReason), now, now, id); err != nil {
-			return AdminEvent{}, fmt.Errorf("%w: cancellation", ErrUnavailable)
+			return AdminEvent{}, fault.Wrap(ErrUnavailable, "cancellation", err)
 		}
 	}
 	if err = bumpRevision(ctx, tx, now); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: revision", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "revision", err)
 	}
 	if err = tx.Commit(); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: commit", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "commit", err)
 	}
 	return s.event(ctx, id)
 }
@@ -263,7 +264,7 @@ func (s *Store) UpdateManualEvent(ctx context.Context, id string, input EventInp
 		return AdminEvent{}, err
 	}
 	if err = tx.Commit(); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: commit", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "commit", err)
 	}
 	return s.event(ctx, id)
 }
@@ -285,7 +286,7 @@ func (s *Store) ConfirmManualEvent(ctx context.Context, id string, merge func(Ad
 		return AdminEvent{}, sql.ErrNoRows
 	}
 	if err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: event lookup", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "event lookup", err)
 	}
 	input, err := merge(current)
 	if err != nil {
@@ -295,7 +296,7 @@ func (s *Store) ConfirmManualEvent(ctx context.Context, id string, merge func(Ad
 		return AdminEvent{}, err
 	}
 	if err = tx.Commit(); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: commit", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "commit", err)
 	}
 	return s.event(ctx, id)
 }
@@ -322,7 +323,7 @@ func saveManualEvent(ctx context.Context, tx *sql.Tx, id string, input EventInpu
 		return sql.ErrNoRows
 	}
 	if err != nil {
-		return fmt.Errorf("%w: event lookup", ErrUnavailable)
+		return fault.Wrap(ErrUnavailable, "event lookup", err)
 	}
 	if !input.PlatformsSet && !input.linkAllowed(storedPlatforms(storedList, storedPlatform)) {
 		return ErrEventLiveRoomURL
@@ -379,16 +380,16 @@ func saveManualEvent(ctx context.Context, tx *sql.Tx, id string, input EventInpu
  merged_into=CASE WHEN merge_source='rule' THEN NULL ELSE merged_into END,merge_reason=CASE WHEN merge_source='rule' THEN NULL ELSE merge_reason END,
  merged_at=CASE WHEN merge_source='rule' THEN NULL ELSE merged_at END,merge_source=CASE WHEN merge_source='rule' THEN NULL ELSE merge_source END WHERE id=?`+live, args...)
 	if err != nil {
-		return fmt.Errorf("%w: event", ErrUnavailable)
+		return fault.Wrap(ErrUnavailable, "event", err)
 	}
 	if changed, _ := result.RowsAffected(); changed == 0 {
 		return sql.ErrNoRows
 	}
 	if err = upsertEventSource(ctx, tx, id, "manual", id, "confirmed", nullIfEmpty(input.URL), raw, now); err != nil {
-		return fmt.Errorf("%w: source", ErrUnavailable)
+		return fault.Wrap(ErrUnavailable, "source", err)
 	}
 	if err = bumpRevision(ctx, tx, now); err != nil {
-		return fmt.Errorf("%w: revision", ErrUnavailable)
+		return fault.Wrap(ErrUnavailable, "revision", err)
 	}
 	return nil
 }
@@ -408,23 +409,23 @@ func (s *Store) DeleteManualEvent(ctx context.Context, id string) (AdminEvent, e
 	now := ISOTime(time.Now())
 	result, err := tx.ExecContext(ctx, `UPDATE events SET provenance='manual',manual_locked=1,deleted_at=?,updated_at=? WHERE id=?`, now, now, id)
 	if err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: event", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "event", err)
 	}
 	if changed, _ := result.RowsAffected(); changed == 0 {
 		return AdminEvent{}, sql.ErrNoRows
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE events SET merged_into=NULL,merge_source=NULL,merge_reason=NULL,merged_at=NULL WHERE merged_into=? AND merge_source=?`, id, MergeSourceRule); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: merges", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "merges", err)
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE events SET merged_into=NULL,merge_source=?,merge_reason=?,merged_at=? WHERE merged_into=? AND merge_source=?`,
 		MergeSourceManual, "unmerged_from:"+id, now, id, MergeSourceManual); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: merges", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "merges", err)
 	}
 	if err = bumpRevision(ctx, tx, now); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: revision", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "revision", err)
 	}
 	if err = tx.Commit(); err != nil {
-		return AdminEvent{}, fmt.Errorf("%w: commit", ErrUnavailable)
+		return AdminEvent{}, fault.Wrap(ErrUnavailable, "commit", err)
 	}
 	return s.event(ctx, id)
 }
@@ -438,7 +439,7 @@ func (s *Store) event(ctx context.Context, id string) (AdminEvent, error) {
 	}
 	items := []AdminEvent{e}
 	if attachErr := s.attachAdminPlatforms(ctx, items); attachErr != nil {
-		return e, fmt.Errorf("%w: event platforms", ErrUnavailable)
+		return e, fault.Wrap(ErrUnavailable, "event platforms", attachErr)
 	}
 	return items[0], nil
 }

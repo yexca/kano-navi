@@ -21,6 +21,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/httpx"
 	"github.com/yexca/kano-navi/backend/internal/secretstore"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
@@ -363,7 +364,7 @@ func load(ctx context.Context, db queryer, key string) (Settings, error) {
 	}
 	normalized, err := Normalize(settings)
 	if err != nil {
-		return Settings{}, ErrUnavailable
+		return Settings{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return normalized, nil
 }
@@ -378,8 +379,8 @@ func readStored(ctx context.Context, db queryer) (storedSettings, bool, error) {
 		return storedSettings{}, false, err
 	}
 	var stored storedSettings
-	if json.Unmarshal([]byte(raw), &stored) != nil {
-		return storedSettings{}, false, ErrUnavailable
+	if err = json.Unmarshal([]byte(raw), &stored); err != nil {
+		return storedSettings{}, false, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return stored, true, nil
 }

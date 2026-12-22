@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // Ad-hoc workflow IDs name the kind of work a run does. Every new run is ad
@@ -43,7 +45,7 @@ func (s *Store) LabelSyncRun(ctx context.Context, jobID, source, triggeredBy str
 		return ErrWorkflowUnavailable
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE sync_runs SET source=?,triggered_by=? WHERE job_id=?`, source, triggeredBy, jobID); err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return nil
 }
@@ -56,7 +58,7 @@ func (s *Store) RecordStepResult(ctx context.Context, jobID, key string, value m
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	defer tx.Rollback()
 	var raw sql.NullString
@@ -64,7 +66,7 @@ func (s *Store) RecordStepResult(ctx context.Context, jobID, key string, value m
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	counts := map[string]any{}
 	if raw.Valid {
@@ -79,10 +81,10 @@ func (s *Store) RecordStepResult(ctx context.Context, jobID, key string, value m
 		return ErrWorkflowValidation
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE sync_runs SET counts_json=? WHERE job_id=?`, string(encoded), jobID); err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	if err = tx.Commit(); err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return nil
 }
@@ -112,7 +114,7 @@ func (s *Store) SyncRunForJob(ctx context.Context, jobID string) (*JobRun, error
 		return nil, nil
 	}
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return run, nil
 }
@@ -133,20 +135,20 @@ func (s *Store) SyncRunsForJobs(ctx context.Context, jobIDs []string) (map[strin
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT `+jobRunColumns+` FROM sync_runs WHERE id IN (SELECT MAX(id) FROM sync_runs WHERE job_id IN (`+placeholders(len(jobIDs))+`) GROUP BY job_id)`, args...)
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		run, err := scanJobRun(rows)
 		if err != nil {
-			return nil, ErrUnavailable
+			return nil, fault.Wrap(ErrUnavailable, "", err)
 		}
 		if run.JobID != nil {
 			out[*run.JobID] = run
 		}
 	}
-	if rows.Err() != nil {
-		return nil, ErrUnavailable
+	if err := rows.Err(); err != nil {
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return out, nil
 }
@@ -175,7 +177,7 @@ func (s *Store) OldestSourceTimestamp(ctx context.Context, source, account strin
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return nullString(oldest), nil
 }

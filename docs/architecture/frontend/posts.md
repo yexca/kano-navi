@@ -257,7 +257,7 @@ wall's top line adds bilibili while it holds a dynamic. While a dynamic or
 its quote shows its original wording, `PostWording` renders its `rich`
 segments when it has them: each sticker with a local `/media/` address is an
 inline picture at text height whose `alt` and `title` are its caption, and
-any other sticker is its caption as text. A translation shows as text,
+any other sticker, or one that fails to load, is its caption as text. A translation shows as text,
 without stickers. The board matches no captions and loads no other address.
 
 An entry follows its first platform link (`eventLink` in

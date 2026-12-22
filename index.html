@@ -3,15 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The script below and src/app-settings.tsx pick the shown theme's. -->
     <meta
       name="theme-color"
       content="#fdf9f6"
-      media="(prefers-color-scheme: light)"
-    />
-    <meta
-      name="theme-color"
-      content="#140f1a"
-      media="(prefers-color-scheme: dark)"
+      data-light="#fdf9f6"
+      data-dark="#140f1a"
     />
     <meta
       name="description"
@@ -70,22 +67,41 @@
     <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
     <title>What’s Kano Up To?</title>
     <!--
-      Apply the saved theme and language before the first paint so a page
-      load never flashes the other theme. Mirrors readTheme and readLocale in
-      src/app-settings.tsx.
+      Apply the picked theme and language, or else the system's theme and the
+      browser's language, before the first paint so a page load never flashes
+      the other theme. Mirrors readTheme and readLocale in
+      src/app-settings.tsx, which own these rules; it stores nothing.
     -->
     <script>
-      try {
-        var theme = localStorage.getItem("kano-theme")
-        var dark = theme
-          ? theme === "dark"
-          : matchMedia("(prefers-color-scheme: dark)").matches
-        document.documentElement.classList.toggle("dark", dark)
-        var locale = localStorage.getItem("kano-locale")
-        if (["en", "ja", "zh-CN"].indexOf(locale) >= 0) {
-          document.documentElement.lang = locale
+      ;(function () {
+        function stored(key) {
+          try {
+            return localStorage.getItem(key)
+          } catch (error) {
+            return null
+          }
         }
-      } catch (error) {}
+        var root = document.documentElement
+        var theme = stored("kano-theme")
+        var dark =
+          theme === "dark" ||
+          (theme !== "light" &&
+            matchMedia("(prefers-color-scheme: dark)").matches)
+        root.classList.toggle("dark", dark)
+        var color = document.querySelector('meta[name="theme-color"]')
+        color.content = color.getAttribute(dark ? "data-dark" : "data-light")
+
+        var locales = { en: "en", ja: "ja", zh: "zh-CN" }
+        var locale = stored("kano-locale")
+        if (["en", "ja", "zh-CN"].indexOf(locale) < 0) {
+          locale = (navigator.languages || [])
+            .map(function (language) {
+              return locales[language.toLowerCase().split("-")[0]]
+            })
+            .filter(Boolean)[0]
+        }
+        root.lang = locale || "en"
+      })()
     </script>
   </head>
   <body>

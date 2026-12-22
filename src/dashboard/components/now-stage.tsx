@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react"
 
+import { FallbackImage } from "@/components/fallback-image"
 import {
   BilibiliLogo,
   ExternalLink,
@@ -19,7 +20,6 @@ import {
   YouTubeLogo,
 } from "@/site/links"
 import { eventDetailText } from "@/lib/event-text"
-import { mediaSrcSet } from "@/lib/media"
 import {
   confirmedLiveStatus,
   countdownParts,
@@ -60,7 +60,9 @@ import {
   VideoAvailabilityChip,
   VideoTagChip,
 } from "./event-tag"
+import { fallbackProfile } from "../content"
 import { profileLinks } from "../profile-links"
+import { TicketImage } from "./media-image"
 import { PlatformBadge, PlatformLinks } from "./platform-links"
 import type { SalePlacement } from "./sale-strip"
 import { TranslatedTitle } from "./translated-title"
@@ -331,16 +333,10 @@ function FullTicket({
         className={`ticket-art${item.video && !url ? " is-closed" : ""}`}
         aria-hidden="true"
       >
-        {item.thumbnailUrl ? (
-          <img
-            src={item.thumbnailUrl}
-            srcSet={mediaSrcSet(item.thumbnailUrl)}
-            sizes="(max-width: 960px) 100vw, 60vw"
-            alt=""
-          />
-        ) : (
-          <span className="ticket-art-fallback" />
-        )}
+        <TicketImage
+          url={item.thumbnailUrl}
+          sizes="(max-width: 960px) 100vw, 60vw"
+        />
         <PlatformBadge
           platforms={
             item.video
@@ -509,17 +505,11 @@ function LatestCard({
   return (
     <div className="latest-card link-card" onClick={followCardLink}>
       <span className="latest-card-art" aria-hidden="true">
-        {companion.thumbnailUrl ? (
-          <img
-            src={companion.thumbnailUrl}
-            srcSet={mediaSrcSet(companion.thumbnailUrl)}
-            sizes="(max-width: 640px) 40vw, 240px"
-            alt=""
-            loading="lazy"
-          />
-        ) : (
-          <span className="ticket-art-fallback" />
-        )}
+        <TicketImage
+          url={companion.thumbnailUrl}
+          sizes="(max-width: 640px) 40vw, 240px"
+          lazy
+        />
         <PlatformBadge
           platforms={videoPlatforms(companion.video, links)}
           members={companion.video.availability === "members"}
@@ -659,15 +649,21 @@ function ProfileCard({
   return (
     <aside className="profile-card" aria-labelledby="profile-name">
       <div className="profile-banner">
-        {profile.bannerUrl ? (
-          <img src={profile.bannerUrl} alt={t("header.bannerAlt")} />
-        ) : null}
+        <FallbackImage src={profile.bannerUrl} alt={t("header.bannerAlt")} />
       </div>
       <div className="profile-body">
-        <img
+        <FallbackImage
           className="profile-avatar"
-          src={profile.avatarUrl ?? undefined}
+          src={profile.avatarUrl}
           alt=""
+          fallback={
+            <FallbackImage
+              className="profile-avatar"
+              src={fallbackProfile.avatarUrl}
+              alt=""
+              fallback={<span className="profile-avatar" aria-hidden="true" />}
+            />
+          }
         />
         <p className="kicker">{t("hero.kicker")}</p>
         <h1 id="profile-name" className="profile-name">

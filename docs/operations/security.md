@@ -19,6 +19,9 @@
   cache root, the selected profile media, and `/media/lineblog/<name>` and
   `/media/works/<name>`, which accept only an archive name and a regular file
   directly inside `data/lineblog/` or `data/works/`.
+- No other site can show the pages or the console in a frame (see
+  [Response headers](../architecture/backend.md#response-headers)). A reverse
+  proxy must keep these headers.
 - This is a public fan-made project; the public dashboard does not collect
   visitor accounts or profiles. The production admin API uses one local session
   cookie after password authentication.

@@ -51,6 +51,11 @@
   outline-offset: 2px;
 }
 
+/* The content src/lib/page-focus.ts focuses when a page opens in place. */
+[data-page-focus]:focus:focus-visible {
+  outline: none;
+}
+
 .site svg {
   flex: 0 0 auto;
 }

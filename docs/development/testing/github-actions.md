@@ -23,8 +23,8 @@ Plan, Style, and all planned jobs -> Gate
 ```
 
 Plan selects the remaining jobs, so they start without waiting for Style.
-Style runs beside them and always runs make ci-style, which also checks the
-workflow files and their shell snippets with actionlint (shellcheck is
+Style runs beside them and always runs make ci-style, which also lints the
+frontend with oxlint, checks the workflow files and their shell snippets with actionlint (shellcheck is
 preinstalled on the runner) and tests the CI selection and gate policy with
 make test-ci-plan. Backend runs a static matrix entry for golangci-lint and vet,
 plus four race matrix entries that cover the Go contract tests. Go builds runs

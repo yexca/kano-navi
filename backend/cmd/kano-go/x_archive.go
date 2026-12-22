@@ -20,6 +20,7 @@ import (
 
 	"github.com/yexca/kano-navi/backend/internal/config"
 	"github.com/yexca/kano-navi/backend/internal/dotenv"
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	xsource "github.com/yexca/kano-navi/backend/internal/source/x"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
@@ -49,7 +50,7 @@ func runXArchive(args []string) int {
 		return 2
 	}
 	if err := dotenv.Load(".env"); err != nil {
-		return fail("environment file could not be read", 2)
+		return failWith("environment file could not be read", err, 2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -78,16 +79,16 @@ func runXArchiveImport(ctx context.Context, args []string) int {
 	}
 	archive, err := sqlite.ReadXArchive(ctx, *from)
 	if err != nil {
-		return fail("archive could not be read", 1)
+		return failWith("archive could not be read", err, 1)
 	}
 	store, err := sqlite.OpenStandalone(*database)
 	if err != nil {
-		return fail("database unavailable", 1)
+		return databaseFailure(err)
 	}
 	defer store.Close()
 	result, err := store.ImportXArchive(ctx, archive, sqlite.XArchiveOptions{DryRun: *dryRun, KeepStored: *keepStored})
 	if err != nil {
-		return fail("archive could not be imported", 1)
+		return failWith("archive could not be imported", err, 1)
 	}
 	fmt.Printf("%d posts read: %d added, %d updated (%d moved to their account), %d kept as stored, %d newly marked deleted upstream\n",
 		len(archive.Posts), result.Added, result.Updated, result.Reassigned, result.Kept, result.MarkedDeleted)
@@ -109,7 +110,7 @@ func runXArchiveImport(ctx context.Context, args []string) int {
 	copied, unusable, err := store.CopyXArchiveFiles(ctx, archive)
 	fmt.Printf("%d media files copied of %d waiting, %d unusable\n", copied, result.Files, unusable)
 	if err != nil {
-		return fail("media files could not all be copied; run the import again to resume", 1)
+		return failWith("media files could not all be copied; run the import again to resume", err, 1)
 	}
 	return 0
 }
@@ -159,21 +160,21 @@ func runXArchiveCheck(ctx context.Context, args []string) int {
 	}
 	decided, err := readDecisions(*outPath)
 	if err != nil {
-		return fail("decisions file could not be read", 1)
+		return failWith("decisions file could not be read", err, 1)
 	}
 	store, err := sqlite.OpenStandalone(*database)
 	if err != nil {
-		return fail("database unavailable", 1)
+		return databaseFailure(err)
 	}
 	candidates, err := store.XReconcileCandidates(ctx)
 	control, controlErr := store.XArchiveControl(ctx)
 	store.Close()
 	if err != nil || controlErr != nil {
-		return fail("unlisted posts could not be listed", 1)
+		return failWith("unlisted posts could not be listed", errors.Join(err, controlErr), 1)
 	}
 	out, err := os.OpenFile(*outPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return fail("decisions file could not be opened", 1)
+		return failWith("decisions file could not be opened", err, 1)
 	}
 	defer out.Close()
 	// The earlier import's capture marks the other authors' statuses it
@@ -181,7 +182,7 @@ func runXArchiveCheck(ctx context.Context, args []string) int {
 	reposted := map[string]bool{}
 	if *capture != "" {
 		if reposted, err = captureReposts(*capture); err != nil {
-			return fail("capture could not be read", 1)
+			return failWith("capture could not be read", err, 1)
 		}
 	}
 	queue := []sqlite.XReconcileCandidate{}
@@ -197,7 +198,7 @@ func runXArchiveCheck(ctx context.Context, args []string) int {
 		queue = append(queue, c)
 	}
 	if err = writeDecisions(out, settled); err != nil {
-		return fail("decisions file could not be written", 1)
+		return failWith("decisions file could not be written", err, 1)
 	}
 	if len(settled) > 0 {
 		fmt.Printf("%d unlisted posts are reposts in the capture\n", len(settled))
@@ -252,14 +253,14 @@ func runXArchiveCheck(ctx context.Context, args []string) int {
 						break
 					}
 					if err = writeDecisions(out, gone); err != nil {
-						return fail("decisions file could not be written", 1)
+						return failWith("decisions file could not be written", err, 1)
 					}
 					counts[xsource.StatusGone] += len(gone)
 					gone = gone[:0]
 				}
 			} else {
 				if err = writeDecisions(out, append(gone, decision)); err != nil {
-					return fail("decisions file could not be written", 1)
+					return failWith("decisions file could not be written", err, 1)
 				}
 				for range gone {
 					counts[xsource.StatusGone]++
@@ -286,7 +287,7 @@ func runXArchiveCheck(ctx context.Context, args []string) int {
 	// are kept only when the run finished the queue.
 	if len(gone) > 0 && ctx.Err() == nil && failures < 8 {
 		if err = writeDecisions(out, gone); err != nil {
-			return fail("decisions file could not be written", 1)
+			return failWith("decisions file could not be written", err, 1)
 		}
 		counts[xsource.StatusGone] += len(gone)
 	}
@@ -375,7 +376,7 @@ func failureCode(err error) string {
 		}
 		return string(e.Code)
 	}
-	return err.Error()
+	return fault.Describe(err)
 }
 
 // readDecisions reads a decisions file into its latest outcome per post; a
@@ -411,7 +412,7 @@ func runXArchiveApply(ctx context.Context, args []string) int {
 	}
 	decided, err := readDecisions(*inPath)
 	if err != nil {
-		return fail("decisions file could not be read", 1)
+		return failWith("decisions file could not be read", err, 1)
 	}
 	outcomes := make([]sqlite.XReconcileOutcome, 0, len(decided))
 	counts := map[string]int{}
@@ -422,12 +423,12 @@ func runXArchiveApply(ctx context.Context, args []string) int {
 	slices.SortFunc(outcomes, func(a, b sqlite.XReconcileOutcome) int { return strings.Compare(a.ID, b.ID) })
 	store, err := sqlite.OpenStandalone(*database)
 	if err != nil {
-		return fail("database unavailable", 1)
+		return databaseFailure(err)
 	}
 	defer store.Close()
 	applied, err := store.ApplyXReconcile(ctx, outcomes, *dryRun)
 	if err != nil {
-		return fail("decisions could not be applied", 1)
+		return failWith("decisions could not be applied", err, 1)
 	}
 	fmt.Printf("decisions %v\n", counts)
 	fmt.Printf("%d shown again, %d kept off the public pages, %d without an unlisted mark to settle\n", applied.Shown, applied.Kept, applied.Unknown)

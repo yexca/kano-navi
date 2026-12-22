@@ -5,12 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // A Bilibili upload's form is upload or stream (a live replay, shown as a
@@ -235,7 +236,7 @@ func (s *Store) SettleBilibiliForms(ctx context.Context, now time.Time) (Bilibil
 	rows, err := tx.QueryContext(ctx, `SELECT id,title,COALESCE(published_at,''),COALESCE(duration_seconds,0),merged_into IS NULL,COALESCE(kind,''),kind_source IS NOT NULL FROM videos
 		WHERE source='bilibili' AND manual_kind IS NULL AND (kind_source IS NULL OR kind_source=?) ORDER BY id`, FormSourceLLM)
 	if err != nil {
-		return counts, fmt.Errorf("%w: bilibili forms", ErrUnavailable)
+		return counts, fault.Wrap(ErrUnavailable, "bilibili forms", err)
 	}
 	type upload struct {
 		id, title, published, kind string
@@ -247,19 +248,19 @@ func (s *Store) SettleBilibiliForms(ctx context.Context, now time.Time) (Bilibil
 		var u upload
 		if err = rows.Scan(&u.id, &u.title, &u.published, &u.duration, &u.unmerged, &u.kind, &u.modelled); err != nil {
 			rows.Close()
-			return counts, fmt.Errorf("%w: bilibili forms", ErrUnavailable)
+			return counts, fault.Wrap(ErrUnavailable, "bilibili forms", err)
 		}
 		uploads = append(uploads, u)
 	}
 	if err = errors.Join(rows.Err(), rows.Close()); err != nil {
-		return counts, fmt.Errorf("%w: bilibili forms", ErrUnavailable)
+		return counts, fault.Wrap(ErrUnavailable, "bilibili forms", err)
 	}
 	if len(uploads) == 0 {
 		return counts, nil
 	}
 	broadcasts, err := loadBilibiliBroadcasts(ctx, tx)
 	if err != nil {
-		return counts, fmt.Errorf("%w: bilibili broadcasts", ErrUnavailable)
+		return counts, fault.Wrap(ErrUnavailable, "bilibili broadcasts", err)
 	}
 	stamp, public := workflowTime(now), false
 	for _, u := range uploads {
@@ -274,7 +275,7 @@ func (s *Store) SettleBilibiliForms(ctx context.Context, now time.Time) (Bilibil
 		result, err := tx.ExecContext(ctx, `UPDATE videos SET kind=?,kind_source=?,kind_review=NULL WHERE id=? AND manual_kind IS NULL AND (kind_source IS NULL OR kind_source=?)`,
 			form, FormSourceRule, u.id, FormSourceLLM)
 		if err != nil {
-			return counts, fmt.Errorf("%w: bilibili forms", ErrUnavailable)
+			return counts, fault.Wrap(ErrUnavailable, "bilibili forms", err)
 		}
 		if changed, _ := result.RowsAffected(); changed > 0 {
 			counts.Settled++
@@ -283,11 +284,11 @@ func (s *Store) SettleBilibiliForms(ctx context.Context, now time.Time) (Bilibil
 	}
 	if public {
 		if err = bumpRevision(ctx, tx, stamp); err != nil {
-			return counts, fmt.Errorf("%w: revision", ErrUnavailable)
+			return counts, fault.Wrap(ErrUnavailable, "revision", err)
 		}
 	}
 	if err = tx.Commit(); err != nil {
-		return counts, fmt.Errorf("%w: commit", ErrUnavailable)
+		return counts, fault.Wrap(ErrUnavailable, "commit", err)
 	}
 	return counts, nil
 }
@@ -360,7 +361,7 @@ func (s *Store) RecordBilibiliForm(ctx context.Context, id, form string, tag *st
 		result, err = tx.ExecContext(ctx, `UPDATE videos SET kind=?,kind_source=?,kind_review=NULL,kind_attempted_at=?`+unsettled, form, FormSourceLLM, stamp, id)
 	}
 	if err != nil {
-		return false, fmt.Errorf("%w: bilibili form", ErrUnavailable)
+		return false, fault.Wrap(ErrUnavailable, "bilibili form", err)
 	}
 	if changed, _ := result.RowsAffected(); changed == 0 {
 		return false, nil
@@ -371,15 +372,15 @@ func (s *Store) RecordBilibiliForm(ctx context.Context, id, form string, tag *st
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE videos SET tag=?,tag_source=?,tag_attempted_at=?
 		WHERE id=? AND manual_tag IS NULL AND tag IS NULL AND COALESCE(tag_source,'')=''`, value, TagSourceTitle, stamp, id); err != nil {
-		return false, fmt.Errorf("%w: video tag", ErrUnavailable)
+		return false, fault.Wrap(ErrUnavailable, "video tag", err)
 	}
 	if form != BilibiliFormUncertain {
 		if err = bumpRevision(ctx, tx, stamp); err != nil {
-			return false, fmt.Errorf("%w: revision", ErrUnavailable)
+			return false, fault.Wrap(ErrUnavailable, "revision", err)
 		}
 	}
 	if err = tx.Commit(); err != nil {
-		return false, fmt.Errorf("%w: commit", ErrUnavailable)
+		return false, fault.Wrap(ErrUnavailable, "commit", err)
 	}
 	return true, nil
 }
@@ -395,7 +396,7 @@ func (s *Store) RecordBilibiliFormFailure(ctx context.Context, id string, now ti
 		kind_review=CASE WHEN kind_attempts+1>=? THEN ? ELSE kind_review END
 		WHERE id=? AND source='bilibili' AND manual_kind IS NULL AND kind_source IS NULL`,
 		ISOTime(now), bilibiliFormMaxFailures, FormReviewFailed, id); err != nil {
-		return fmt.Errorf("%w: bilibili form", ErrUnavailable)
+		return fault.Wrap(ErrUnavailable, "bilibili form", err)
 	}
 	return nil
 }

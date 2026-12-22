@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/yexca/kano-navi/backend/internal/httpx"
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 	"github.com/yexca/kano-navi/backend/internal/qrsvg"
 	"github.com/yexca/kano-navi/backend/internal/secretstore"
 	bilisource "github.com/yexca/kano-navi/backend/internal/source/bilibili"
@@ -97,12 +98,12 @@ func (q *bilibiliQR) update(generation int, state string) {
 func (a *api) checkBilibiliLogin(ctx context.Context) {
 	account := a.Bilibili.Options.Account
 	state, err := a.Store.BilibiliState(ctx, account)
-	if err != nil {
-		return
+	if err == nil {
+		if next, requests, _ := a.Bilibili.CheckLogin(ctx, state); requests > 0 {
+			err = a.Store.SaveBilibiliState(ctx, account, next)
+		}
 	}
-	if next, requests, _ := a.Bilibili.CheckLogin(ctx, state); requests > 0 {
-		_ = a.Store.SaveBilibiliState(ctx, account, next)
-	}
+	oplog.Failure("bilibili login check not saved", err)
 }
 
 // bilibiliLogins answers 503 unless this process keeps a Bilibili login.
@@ -129,7 +130,7 @@ func (a *api) bilibiliLoginWritable() error {
 func (a *api) writeBilibiliSource(w http.ResponseWriter, ctx context.Context) {
 	status, err := a.bilibiliStatus(ctx)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, status)
@@ -145,7 +146,7 @@ func writeLoginStoreError(w http.ResponseWriter, err error) {
 	case errors.Is(err, bilisource.ErrLoginChanged):
 		httpx.WriteCode(w, http.StatusConflict, "bilibili_login_changed")
 	default:
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 	}
 }
 
@@ -214,14 +215,14 @@ func (a *api) forgetBilibiliLogin(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteCode(w, http.StatusConflict, "bilibili_login_unreadable")
 		return
 	case err != nil && !errors.Is(err, bilisource.ErrLoginUnreadable):
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	if signOut {
 		account := a.Bilibili.Options.Account
 		state, stateErr := a.Store.BilibiliState(ctx, account)
 		if stateErr != nil {
-			httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+			httpx.DatabaseUnavailable(w, stateErr)
 			return
 		}
 		if a.Now().Before(state.BlockedUntil) {
@@ -281,7 +282,7 @@ func (a *api) startBilibiliQR(w http.ResponseWriter, r *http.Request) {
 	account := a.Bilibili.Options.Account
 	state, err := a.Store.BilibiliState(ctx, account)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	if a.Now().Before(state.BlockedUntil) {
@@ -297,7 +298,7 @@ func (a *api) startBilibiliQR(w http.ResponseWriter, r *http.Request) {
 	}
 	if requests > 0 {
 		if saveErr := a.Store.SaveBilibiliState(ctx, account, next); saveErr != nil && err == nil {
-			httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+			httpx.DatabaseUnavailable(w, saveErr)
 			return
 		}
 	}
@@ -307,7 +308,7 @@ func (a *api) startBilibiliQR(w http.ResponseWriter, r *http.Request) {
 	}
 	picture, err := qrsvg.Encode(code.URL)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+		httpx.InternalError(w, err)
 		return
 	}
 	pollCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), qrLifetime)
@@ -320,7 +321,15 @@ func (a *api) startBilibiliQR(w http.ResponseWriter, r *http.Request) {
 	a.qr.state, a.qr.code, a.qr.picture, a.qr.cancel = bilisource.QRWaiting, "", picture, cancel
 	a.qr.expiresAt = a.Now().Add(qrLifetime)
 	a.qr.mu.Unlock()
-	go a.pollBilibiliQR(pollCtx, generation, session, code.Key, qrPollInterval)
+	go func() {
+		if raised := oplog.Protect(func() error {
+			a.pollBilibiliQR(pollCtx, generation, session, code.Key, qrPollInterval)
+			return nil
+		}); raised != nil {
+			oplog.Failure("bilibili sign-in poll failed", raised)
+			a.qr.finish(generation, bilisource.QRFailed, "internal")
+		}
+	}()
 	httpx.WriteJSON(w, http.StatusOK, a.qr.payload())
 }
 
@@ -353,9 +362,11 @@ func (a *api) pollBilibiliQR(ctx context.Context, generation int, session biliso
 			code := bilisource.ErrorCode(err)
 			if bilisource.IsRiskControl(code) {
 				account := a.Bilibili.Options.Account
-				if state, stateErr := a.Store.BilibiliState(ctx, account); stateErr == nil {
-					_ = a.Store.SaveBilibiliState(ctx, account, bilisource.Blocked(state, err, a.Now()))
+				state, stateErr := a.Store.BilibiliState(ctx, account)
+				if stateErr == nil {
+					stateErr = a.Store.SaveBilibiliState(ctx, account, bilisource.Blocked(state, err, a.Now()))
 				}
+				oplog.Failure("bilibili backoff not saved", stateErr)
 			}
 			a.qr.finish(generation, bilisource.QRFailed, code)
 			return
@@ -365,6 +376,7 @@ func (a *api) pollBilibiliQR(ctx context.Context, generation int, session biliso
 			a.qr.update(generation, status)
 		case bilisource.QRSignedIn:
 			if err = a.Bilibili.Logins.Put(context.WithoutCancel(ctx), login); err != nil {
+				oplog.Failure("bilibili login not saved", err)
 				a.qr.finish(generation, bilisource.QRFailed, "bilibili_login_save_failed")
 				return
 			}

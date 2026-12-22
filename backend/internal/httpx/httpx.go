@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/jsonbody"
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 )
 
 // AdminPrefix is the mount point of the operator API.
@@ -99,8 +101,42 @@ func MethodNotAllowed(w http.ResponseWriter, allow string) {
 	WriteCode(w, http.StatusMethodNotAllowed, "method_not_allowed")
 }
 
+// repeated holds back a failure that every request of a poll meets again.
+var repeated oplog.Throttle
+
+// LogFailure records why a request failed, at most once a minute for the
+// same cause. The response carries only a code, so this is where its cause
+// is kept; a client that left is not a failure.
+func LogFailure(message string, err error) {
+	if err == nil {
+		return
+	}
+	if suppressed, ok := repeated.Allow(message + "\x00" + fault.Describe(err)); ok {
+		oplog.Failure(message, err, "suppressed", suppressed)
+	}
+}
+
+// Unavailable answers 503 with code and logs err, which the response does
+// not show.
+func Unavailable(w http.ResponseWriter, code string, err error) {
+	LogFailure("request failed: "+code, err)
+	WriteCode(w, http.StatusServiceUnavailable, code)
+}
+
+// DatabaseUnavailable answers a failed read or write of the database.
+func DatabaseUnavailable(w http.ResponseWriter, err error) {
+	Unavailable(w, "database_unavailable", err)
+}
+
+// InternalError answers 500 internal_error and logs err.
+func InternalError(w http.ResponseWriter, err error) {
+	LogFailure("request failed: internal_error", err)
+	WriteCode(w, http.StatusInternalServerError, "internal_error")
+}
+
 // WriteError maps a handler error to the admin wire contract: validation
-// failures keep their message, everything else is a fixed code.
+// failures keep their message, everything else is a fixed code whose cause
+// is logged.
 func WriteError(w http.ResponseWriter, err error) {
 	var input *InputError
 	switch {
@@ -111,7 +147,7 @@ func WriteError(w http.ResponseWriter, err error) {
 	case errors.Is(err, jsonbody.ErrInvalid):
 		WriteCode(w, http.StatusBadRequest, "invalid_json")
 	default:
-		WriteCode(w, http.StatusInternalServerError, "internal_error")
+		InternalError(w, err)
 	}
 }
 

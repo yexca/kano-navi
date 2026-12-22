@@ -90,11 +90,17 @@ variables.
 
 yt-dlp is a separate program, so its upload listings and video inspections
 follow the `youtube` route through process attempts instead of a transport.
-Each attempt starts yt-dlp with the process environment minus every
-`*_PROXY` variable, plus `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY` (and
-their lowercase forms) set to one proxy URL. Credentials therefore stay out of
-the argument list; they are visible only to the process owner through the
-child's environment.
+Each attempt starts yt-dlp with `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`
+(and their lowercase forms) set to one proxy URL, in place of every `*_PROXY`
+variable of the process. Credentials therefore stay out of the argument list;
+they are visible only to the process owner through the child's environment.
+
+Whatever the route, yt-dlp never inherits the server's environment. It gets
+only the variables `ytdlpVariables` in
+`backend/internal/source/youtube/ytdlp.go` lists (program, home, cache and
+temporary paths, locale, time zone, CA certificates and Windows basics), so
+passwords, keys and tokens stay out. A variable yt-dlp newly needs joins that
+list.
 
 A read tries at most the first three usable proxies in queue order, because
 each attempt may use yt-dlp's whole 45-second timeout, then a direct attempt
@@ -102,10 +108,10 @@ with the direct fallback. It moves to the next proxy only when the run did
 not reach YouTube: it timed out, or yt-dlp's error line names a
 `ProxyError` or `TransportError`. Any other failure, such as an unavailable
 video, is the answer. Outcomes update proxy health like requests do. An
-unrouted `youtube` area starts yt-dlp with the process environment
-unchanged; a routed area with nothing to try records
+unrouted `youtube` area starts yt-dlp with the process's own `*_PROXY`
+variables; a routed area with nothing to try records
 `youtube_ytdlp_proxy_unavailable` without starting it. The version check and
-the self-update keep the process environment.
+the self-update use those variables too.
 
 ## Proxy Tests
 

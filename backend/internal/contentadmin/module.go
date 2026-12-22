@@ -165,7 +165,7 @@ func (m *Module) guard(next http.HandlerFunc) http.HandlerFunc {
 func writeFailure(w http.ResponseWriter, err error) {
 	var op *opError
 	if errors.As(err, &op) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-		httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+		httpx.InternalError(w, err)
 		return
 	}
 	httpx.WriteError(w, err)

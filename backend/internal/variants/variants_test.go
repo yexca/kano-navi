@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"github.com/yexca/kano-navi/backend/internal/digest"
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/mediavariant"
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 	"github.com/yexca/kano-navi/backend/internal/testutil"
 )
@@ -227,5 +229,22 @@ func TestMakeMediaUsesTheReadyRowsAndReportsUnreadableFiles(t *testing.T) {
 	}
 	if len(statuses[0].Widths) != len(mediavariant.Widths) {
 		t.Fatalf("widths %+v", statuses[0].Widths)
+	}
+}
+
+func TestMakeReturnsAWorkersPanic(t *testing.T) {
+	data := t.TempDir()
+	writeFiles(t, data, map[string][]byte{"lineblog/000000000001.jpg": syntheticPhoto(t, 700, 300), "lineblog/000000000002.jpg": syntheticPhoto(t, 701, 300)})
+	ticks := 0
+	// The first reading sets the deadline; the workers take the next ones.
+	clock := func() time.Time {
+		if ticks++; ticks > 1 {
+			panic("synthetic worker")
+		}
+		return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	}
+	result, err := Make(context.Background(), nil, Roots{Data: data}, Lineblog, Bounds{Budget: time.Minute, Now: clock})
+	if raised, ok := fault.As[*oplog.Panic](err); !ok || !strings.Contains(raised.Stack, "TestMakeReturnsAWorkersPanic") {
+		t.Fatalf("result=%+v err=%v", result, err)
 	}
 }

@@ -43,7 +43,7 @@ func (a *api) addYoutubeVideo(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	stored, err := a.Store.StoredYoutubeVideos(ctx, []string{id})
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	checked, localized, err := a.Youtube.ReadVideo(ctx, id, stored)
@@ -56,7 +56,7 @@ func (a *api) addYoutubeVideo(w http.ResponseWriter, r *http.Request) {
 		Source: history.SourceYoutube, Account: a.Youtube.Options.ChannelID,
 		Videos: []ytsource.Video{listed}, Described: []ytsource.Video{checked}, Localized: localized,
 	}); err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	video, err := a.Store.AdminVideoByID(ctx, id)

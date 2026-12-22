@@ -28,14 +28,14 @@ func writeTranslationError(w http.ResponseWriter, err error) {
 	case errors.Is(err, sqlite.ErrTranslationInvalid):
 		httpx.WriteError(w, httpx.Invalid("translation is invalid"))
 	default:
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 	}
 }
 
 func (a *api) translationSummary(w http.ResponseWriter, r *http.Request) {
 	counts, err := a.Store.TranslationSummary(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"counts": counts, "locales": sqlite.TranslationLocales})

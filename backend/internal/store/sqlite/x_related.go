@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	xsource "github.com/yexca/kano-navi/backend/internal/source/x"
 )
 
@@ -152,7 +153,7 @@ func (s *Store) SetXRelatedAccounts(ctx context.Context, accounts []XRelatedAcco
 	body, _ := json.Marshal(normalized)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	now := ISOTime(time.Now())
@@ -170,7 +171,7 @@ func (s *Store) SetXRelatedAccounts(ctx context.Context, accounts []XRelatedAcco
 		}
 	}
 	if err = tx.Commit(); err != nil {
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return normalized, nil
 }
@@ -197,7 +198,7 @@ func (s *Store) SettleXRelatedRoles(ctx context.Context, own []string) error {
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ErrUnavailable
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	accounts, err := readXRelatedAccounts(ctx, tx)
@@ -240,7 +241,7 @@ func (s *Store) SettleXRelatedRoles(ctx context.Context, own []string) error {
 		}
 	}
 	if err = tx.Commit(); err != nil {
-		return ErrUnavailable
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	return nil
 }
@@ -614,7 +615,7 @@ func (s *Store) SetXStatusDecision(ctx context.Context, id, decision, reason str
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return AdminXStatus{}, ErrUnavailable
+		return AdminXStatus{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	var author, previous string
@@ -685,7 +686,7 @@ func (s *Store) SetXStatusDecision(ctx context.Context, id, decision, reason str
 		}
 	}
 	if err = tx.Commit(); err != nil {
-		return AdminXStatus{}, ErrUnavailable
+		return AdminXStatus{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	page, err := s.ListAdminXStatuses(ctx, AdminXStatusFilter{IDs: []string{id}})
 	if err != nil {

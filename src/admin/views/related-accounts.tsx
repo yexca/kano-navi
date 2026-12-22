@@ -71,6 +71,7 @@ export function RelatedAccountsPanel({
     if (!saved) return
     setDrafts(draftsOf(saved.accounts))
     setNextKey(saved.accounts.length)
+    // oxlint-disable-next-line react/exhaustive-deps -- savedKey is the accounts' content.
   }, [savedKey])
   if (!saved) return <Loading />
   const dirty =

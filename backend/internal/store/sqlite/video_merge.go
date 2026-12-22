@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // Video merging attaches a Bilibili upload to the YouTube video of the same
@@ -606,7 +608,7 @@ func (s *Store) MergeVideo(ctx context.Context, id, into string, now time.Time) 
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	var source, title, current, owner string
@@ -615,7 +617,7 @@ func (s *Store) MergeVideo(ctx context.Context, id, into string, now time.Time) 
 		return AdminVideo{}, ErrVideoNotFound
 	}
 	if err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	var targetSource, targetTitle string
 	err = tx.QueryRowContext(ctx, `SELECT source,COALESCE(manual_title,title) FROM videos WHERE id=?`, target).Scan(&targetSource, &targetTitle)
@@ -623,18 +625,18 @@ func (s *Store) MergeVideo(ctx context.Context, id, into string, now time.Time) 
 		return AdminVideo{}, ErrVideoMergeInvalid
 	}
 	if err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT id,COALESCE(merge_source,'') FROM videos WHERE merged_into=? AND id<>?`, target, id)
 	if err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	others := []string{}
 	for rows.Next() {
 		var other, otherOwner string
 		if err = rows.Scan(&other, &otherOwner); err != nil {
 			rows.Close()
-			return AdminVideo{}, ErrUnavailable
+			return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 		}
 		if otherOwner != MergeSourceRule && otherOwner != "" {
 			rows.Close()
@@ -643,38 +645,38 @@ func (s *Store) MergeVideo(ctx context.Context, id, into string, now time.Time) 
 		others = append(others, other)
 	}
 	rows.Close()
-	if rows.Err() != nil {
-		return AdminVideo{}, ErrUnavailable
+	if err := rows.Err(); err != nil {
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	stamp := workflowTime(now)
 	changed := current != target || owner != MergeSourceManual
 	for _, other := range others {
 		if _, err = tx.ExecContext(ctx, `UPDATE videos SET merged_into=NULL,merge_source=NULL,merge_reason=NULL,merged_at=NULL WHERE id=?`, other); err != nil {
-			return AdminVideo{}, ErrUnavailable
+			return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 		}
 	}
 	if current != "" && current != target {
 		if _, err = removeMergeTranslation(ctx, tx, current); err != nil {
-			return AdminVideo{}, ErrUnavailable
+			return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 		}
 	}
 	if changed {
 		if _, err = tx.ExecContext(ctx, `UPDATE videos SET merged_into=?,merge_source=?,merge_reason=?,merged_at=? WHERE id=?`,
 			target, MergeSourceManual, videoMergeReasonManual, stamp, id); err != nil {
-			return AdminVideo{}, ErrUnavailable
+			return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 		}
 	}
 	translated, err := writeMergeTranslation(ctx, tx, title, target, targetTitle, stamp)
 	if err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	if changed || translated {
 		if err = bumpRevision(ctx, tx, stamp); err != nil {
-			return AdminVideo{}, ErrUnavailable
+			return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 		}
 	}
 	if err = tx.Commit(); err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return s.AdminVideoByID(ctx, id)
 }
@@ -688,7 +690,7 @@ func (s *Store) UnmergeVideo(ctx context.Context, id string, now time.Time) (Adm
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	var target sql.NullString
@@ -697,7 +699,7 @@ func (s *Store) UnmergeVideo(ctx context.Context, id string, now time.Time) (Adm
 		return AdminVideo{}, ErrVideoNotFound
 	}
 	if err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	if !target.Valid || target.String == "" {
 		return AdminVideo{}, ErrVideoNotMerged
@@ -705,16 +707,16 @@ func (s *Store) UnmergeVideo(ctx context.Context, id string, now time.Time) (Adm
 	stamp := workflowTime(now)
 	if _, err = tx.ExecContext(ctx, `UPDATE videos SET merged_into=NULL,merge_source=?,merge_reason=?,merged_at=? WHERE id=?`,
 		MergeSourceManual, "unmerged_from:"+target.String, stamp, id); err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	if _, err = removeMergeTranslation(ctx, tx, target.String); err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	if err = bumpRevision(ctx, tx, stamp); err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	if err = tx.Commit(); err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return s.AdminVideoByID(ctx, id)
 }
@@ -734,7 +736,7 @@ func (s *Store) KeepVideoSeparate(ctx context.Context, id string, now time.Time)
 		return AdminVideo{}, ErrVideoNotFound
 	}
 	if err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	if source != "bilibili" {
 		return AdminVideo{}, ErrVideoMergeInvalid
@@ -744,7 +746,7 @@ func (s *Store) KeepVideoSeparate(ctx context.Context, id string, now time.Time)
 	}
 	if _, err = s.db.ExecContext(ctx, `UPDATE videos SET merge_source=?,merge_reason=?,merged_at=? WHERE id=? AND merged_into IS NULL`,
 		MergeSourceManual, videoMergeReasonSeparate, workflowTime(now), id); err != nil {
-		return AdminVideo{}, ErrUnavailable
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return s.AdminVideoByID(ctx, id)
 }

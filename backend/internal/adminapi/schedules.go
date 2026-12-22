@@ -124,7 +124,7 @@ func (a *api) updateSourceSchedule(w http.ResponseWriter, r *http.Request) {
 	floor := a.bilibiliFloor()
 	schedule, err := a.Store.SourceScheduleFor(r.Context(), source, floor)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	low, high := sqlite.SourceScheduleBounds(source, floor)
@@ -180,7 +180,7 @@ func (a *api) updateSourceSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	entry, err := a.scheduleEntry(r.Context(), saved)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, entry)
@@ -321,7 +321,7 @@ func (a *api) startSourceSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	entry, err := a.scheduleEntry(r.Context(), schedule)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, entry)

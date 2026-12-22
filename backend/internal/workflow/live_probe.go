@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
 
@@ -56,12 +57,16 @@ func (p *LiveProbe) Start() {
 	p.wg.Add(1)
 	go func() {
 		defer p.wg.Done()
+		var loop oplog.Loop
 		t := time.NewTicker(p.tick())
 		defer t.Stop()
 		for {
 			select {
 			case <-t.C:
-				_, _ = p.Tick(ctx)
+				_ = loop.Run(ctx, "live probe", func(ctx context.Context) error {
+					_, err := p.Tick(ctx)
+					return err
+				})
 			case <-ctx.Done():
 				return
 			}

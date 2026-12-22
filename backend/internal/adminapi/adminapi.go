@@ -273,7 +273,7 @@ func workflowError(w http.ResponseWriter, err error, notFound string) {
 	case errors.Is(err, sqlite.ErrReadOnly):
 		httpx.ReadOnly(w)
 	default:
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	shopsource "github.com/yexca/kano-navi/backend/internal/source/shop"
 )
 
@@ -35,7 +36,7 @@ func (s *Store) ShopState(ctx context.Context) (shopsource.State, error) {
 		return shopsource.State{}, nil
 	}
 	if err != nil {
-		return shopsource.State{}, ErrUnavailable
+		return shopsource.State{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	var data shopMetadata
 	_ = json.Unmarshal([]byte(meta), &data)
@@ -51,14 +52,14 @@ func (s *Store) ShopState(ctx context.Context) (shopsource.State, error) {
 func (s *Store) ShopSales(ctx context.Context) ([]shopsource.Sale, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT source_item_id,source_key,COALESCE(raw_json,'{}') FROM event_sources WHERE source=? ORDER BY id`, ShopSource)
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer rows.Close()
 	out := []shopsource.Sale{}
 	for rows.Next() {
 		var key, period, raw string
-		if rows.Scan(&key, &period, &raw) != nil {
-			return nil, ErrUnavailable
+		if err := rows.Scan(&key, &period, &raw); err != nil {
+			return nil, fault.Wrap(ErrUnavailable, "", err)
 		}
 		var sale shopsource.Sale
 		_ = json.Unmarshal([]byte(raw), &sale)
@@ -70,8 +71,8 @@ func (s *Store) ShopSales(ctx context.Context) ([]shopsource.Sale, error) {
 		sale.Period.Opens, sale.Period.Closes = opens, closes
 		out = append(out, sale)
 	}
-	if rows.Err() != nil {
-		return nil, ErrUnavailable
+	if err := rows.Err(); err != nil {
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return out, nil
 }
@@ -101,7 +102,7 @@ func (s *Store) ShopStatus(ctx context.Context) (ShopStatus, error) {
 		BlockedUntil: optional(formatInstant(state.BlockedUntil)), LastError: optional(state.LastError),
 	}
 	if err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM events WHERE source=? AND deleted_at IS NULL`, ShopSource).Scan(&out.Sales); err != nil {
-		return ShopStatus{}, ErrUnavailable
+		return ShopStatus{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return out, nil
 }

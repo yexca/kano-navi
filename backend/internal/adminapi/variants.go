@@ -28,6 +28,7 @@ func (a *api) variantStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	finish, err := a.Store.LatestWorkflowFinish(r.Context())
 	if err != nil {
+		httpx.LogFailure("request failed: variants_status_failed", err)
 		httpx.WriteCode(w, http.StatusInternalServerError, "variants_status_failed")
 		return
 	}
@@ -37,6 +38,7 @@ func (a *api) variantStatus(w http.ResponseWriter, r *http.Request) {
 	if memo.groups == nil || memo.finish != finish || r.URL.Query().Get("refresh") == "1" {
 		groups, statusErr := variants.Status(r.Context(), a.Store, *a.Variants)
 		if statusErr != nil {
+			httpx.LogFailure("request failed: variants_status_failed", statusErr)
 			httpx.WriteCode(w, http.StatusInternalServerError, "variants_status_failed")
 			return
 		}

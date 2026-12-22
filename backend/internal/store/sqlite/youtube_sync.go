@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/japantime"
 	ytsource "github.com/yexca/kano-navi/backend/internal/source/youtube"
 )
@@ -31,7 +32,7 @@ func (s *Store) StoredYoutubeVideos(ctx context.Context, ids []string) (map[stri
 			continue
 		}
 		if err != nil {
-			return out, ErrUnavailable
+			return out, fault.Wrap(ErrUnavailable, "", err)
 		}
 		v.Premiere, v.PremiereKnown = premiere.Bool, premiere.Valid
 		out[v.ID] = v
@@ -44,7 +45,7 @@ func (s *Store) YoutubeRecentState(ctx context.Context, channel string) (ytsourc
 	var meta string
 	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(cursor_id,''),COALESCE(cursor_time,''),COALESCE(metadata_json,'{}') FROM sync_state WHERE source='youtube' AND account_id=?`, channel).Scan(&out.CursorID, &out.CursorTime, &meta)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return out, ErrUnavailable
+		return out, fault.Wrap(ErrUnavailable, "", err)
 	}
 	var data struct {
 		Checked []string `json:"streamDetailsCheckedIds"`
@@ -53,7 +54,7 @@ func (s *Store) YoutubeRecentState(ctx context.Context, channel string) (ytsourc
 	out.CheckedIDs = data.Checked
 	err = s.db.QueryRowContext(ctx, `SELECT COALESCE(metadata_json,'{}') FROM sync_state WHERE source='youtube-details' AND account_id=?`, channel).Scan(&meta)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return out, ErrUnavailable
+		return out, fault.Wrap(ErrUnavailable, "", err)
 	}
 	var queue struct {
 		IDs []string `json:"queue"`
@@ -64,14 +65,14 @@ func (s *Store) YoutubeRecentState(ctx context.Context, channel string) (ytsourc
 	// refresh the small active reservation set.
 	rows, err := s.db.QueryContext(ctx, `SELECT id,title,COALESCE(published_at,''),COALESCE(scheduled_at,''),url,COALESCE(thumbnail_url,''),COALESCE(kind,''),is_upcoming,is_premiere,COALESCE(availability,'') FROM videos WHERE source='youtube' ORDER BY is_upcoming DESC,julianday(COALESCE(scheduled_at,published_at)) DESC,id LIMIT 200`)
 	if err != nil {
-		return out, ErrUnavailable
+		return out, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var v ytsource.Video
 		var premiere sql.NullBool
-		if rows.Scan(&v.ID, &v.Title, &v.PublishedAt, &v.ScheduledAt, &v.URL, &v.ThumbnailURL, &v.Kind, &v.IsUpcoming, &premiere, &v.Availability) != nil {
-			return out, ErrUnavailable
+		if err := rows.Scan(&v.ID, &v.Title, &v.PublishedAt, &v.ScheduledAt, &v.URL, &v.ThumbnailURL, &v.Kind, &v.IsUpcoming, &premiere, &v.Availability); err != nil {
+			return out, fault.Wrap(ErrUnavailable, "", err)
 		}
 		v.Premiere, v.PremiereKnown = premiere.Bool, premiere.Valid
 		out.Videos[v.ID] = v
@@ -82,8 +83,8 @@ func (s *Store) YoutubeRecentState(ctx context.Context, channel string) (ytsourc
 			}
 		}
 	}
-	if rows.Err() != nil {
-		return out, ErrUnavailable
+	if err := rows.Err(); err != nil {
+		return out, fault.Wrap(ErrUnavailable, "", err)
 	}
 	rows.Close()
 	if out.RefreshIDs, out.FollowUpIDs, err = s.youtubeRefreshWork(ctx, time.Now(), out.Videos); err != nil {
@@ -99,7 +100,7 @@ func (s *Store) YoutubeRecentState(ctx context.Context, channel string) (ytsourc
 	}
 	queued, err := s.StoredYoutubeVideos(ctx, missing)
 	if err != nil {
-		return out, ErrUnavailable
+		return out, fault.Wrap(ErrUnavailable, "", err)
 	}
 	for id, v := range queued {
 		out.Videos[id] = v

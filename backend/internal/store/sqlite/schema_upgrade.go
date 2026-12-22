@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/yexca/kano-navi/backend/internal/digest"
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/japantime"
 	xsource "github.com/yexca/kano-navi/backend/internal/source/x"
 )
@@ -21,12 +22,18 @@ import (
 // and indexes are added and their documented backfills run. The only rebuild
 // is the events table of a snapshot that predates event sources, which keeps
 // every row. No snapshot is cleared, and an unrecognized schema is left
-// untouched.
+// untouched. A snapshot whose schema changes is backed up beside itself first;
+// without that backup it is not upgraded (ErrUpgradeBackup).
 func OpenStandalone(filename string) (*Store, error) {
+	backup, err := backupBeforeUpgrade(filename)
+	if err != nil {
+		return nil, err
+	}
 	store, err := openInitialized(filename, true, true, true)
 	if err != nil {
 		return nil, err
 	}
+	store.upgradeBackup = backup
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err = store.repairSelectedProfiles(ctx); err != nil {
@@ -92,30 +99,28 @@ func schemaObjects(ctx context.Context, q schemaReader, kind string) (map[string
 func upgradeSchema(ctx context.Context, tx *sql.Tx) error {
 	existingTables, _, err := schemaObjects(ctx, tx, "table")
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	// Only a recognizable snapshot is upgraded.
-	for _, table := range []string{"profiles", "posts", "events", "videos", "app_settings", "sync_runs"} {
-		if _, ok := existingTables[table]; !ok {
-			return fmt.Errorf("%w: snapshot is not a recognized schema", ErrSchema)
-		}
+	if missingCoreTable(existingTables) != "" {
+		return fmt.Errorf("%w: snapshot is not a recognized schema", ErrSchema)
 	}
 	reference, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	defer reference.Close()
 	reference.SetMaxOpenConns(1)
 	if _, err = reference.ExecContext(ctx, bootstrapSchema); err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	wantTables, tableOrder, err := schemaObjects(ctx, reference, "table")
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	eventColumns, err := tableColumns(ctx, tx, "events")
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	if !hasColumn(eventColumns, "starts_on") {
 		if err = rebuildLegacyEvents(ctx, tx, eventColumns, wantTables["events"], wantTables["event_sources"]); err != nil {
@@ -127,17 +132,17 @@ func upgradeSchema(ctx context.Context, tx *sql.Tx) error {
 	for _, table := range tableOrder {
 		if _, exists := existingTables[table]; !exists {
 			if _, err = tx.ExecContext(ctx, wantTables[table]); err != nil {
-				return fmt.Errorf("%w: table %s could not be created", ErrSchema, table)
+				return fault.Wrap(ErrSchema, fmt.Sprintf("table %s could not be created", table), err)
 			}
 			continue
 		}
 		want, err := tableColumns(ctx, reference, table)
 		if err != nil {
-			return ErrSchema
+			return fault.Wrap(ErrSchema, "", err)
 		}
 		have, err := tableColumns(ctx, tx, table)
 		if err != nil {
-			return ErrSchema
+			return fault.Wrap(ErrSchema, "", err)
 		}
 		for _, column := range want {
 			if hasColumn(have, column.name) {
@@ -153,7 +158,7 @@ func upgradeSchema(ctx context.Context, tx *sql.Tx) error {
 				definition += " DEFAULT " + column.fallback.String
 			}
 			if _, err = tx.ExecContext(ctx, `ALTER TABLE "`+table+`" ADD COLUMN `+definition); err != nil {
-				return fmt.Errorf("%w: column %s.%s could not be added", ErrSchema, table, column.name)
+				return fault.Wrap(ErrSchema, fmt.Sprintf("column %s.%s could not be added", table, column.name), err)
 			}
 			added[table+"."+column.name] = true
 		}
@@ -163,18 +168,18 @@ func upgradeSchema(ctx context.Context, tx *sql.Tx) error {
 	}
 	wantIndexes, indexOrder, err := schemaObjects(ctx, reference, "index")
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	haveIndexes, _, err := schemaObjects(ctx, tx, "index")
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	for _, index := range indexOrder {
 		if _, exists := haveIndexes[index]; exists {
 			continue
 		}
 		if _, err = tx.ExecContext(ctx, wantIndexes[index]); err != nil {
-			return fmt.Errorf("%w: index %s could not be created", ErrSchema, index)
+			return fault.Wrap(ErrSchema, fmt.Sprintf("index %s could not be created", index), err)
 		}
 	}
 	for _, index := range redefinedIndexes {
@@ -183,10 +188,10 @@ func upgradeSchema(ctx context.Context, tx *sql.Tx) error {
 			continue
 		}
 		if _, err = tx.ExecContext(ctx, `DROP INDEX "`+index+`"`); err != nil {
-			return fmt.Errorf("%w: index %s could not be rebuilt", ErrSchema, index)
+			return fault.Wrap(ErrSchema, fmt.Sprintf("index %s could not be rebuilt", index), err)
 		}
 		if _, err = tx.ExecContext(ctx, wantIndexes[index]); err != nil {
-			return fmt.Errorf("%w: index %s could not be rebuilt", ErrSchema, index)
+			return fault.Wrap(ErrSchema, fmt.Sprintf("index %s could not be rebuilt", index), err)
 		}
 	}
 	for _, index := range retiredIndexes {
@@ -194,7 +199,7 @@ func upgradeSchema(ctx context.Context, tx *sql.Tx) error {
 			continue
 		}
 		if _, err = tx.ExecContext(ctx, `DROP INDEX "`+index+`"`); err != nil {
-			return fmt.Errorf("%w: index %s could not be dropped", ErrSchema, index)
+			return fault.Wrap(ErrSchema, fmt.Sprintf("index %s could not be dropped", index), err)
 		}
 	}
 	return nil
@@ -205,9 +210,9 @@ func upgradeSchema(ctx context.Context, tx *sql.Tx) error {
 // under its ID and becomes its own source evidence. Events that were curated
 // from X are locked so automatic extraction cannot replace them.
 func rebuildLegacyEvents(ctx context.Context, tx *sql.Tx, legacy []schemaColumn, eventsDDL, sourcesDDL string) error {
-	fail := func() error { return fmt.Errorf("%w: legacy events could not be rebuilt", ErrSchema) }
+	fail := func(cause error) error { return fault.Wrap(ErrSchema, "legacy events could not be rebuilt", cause) }
 	if eventsDDL == "" || sourcesDDL == "" {
-		return fail()
+		return fail(nil)
 	}
 	names := []string{"id", "source", "title", "detail", "starts_at", "ends_at", "status", "event_type", "url", "is_upcoming", "raw_json"}
 	selected := make([]string, len(names))
@@ -219,7 +224,7 @@ func rebuildLegacyEvents(ctx context.Context, tx *sql.Tx, legacy []schemaColumn,
 	}
 	rows, err := tx.QueryContext(ctx, "SELECT "+strings.Join(selected, ",")+" FROM events ORDER BY id")
 	if err != nil {
-		return fail()
+		return fail(err)
 	}
 	type legacyEvent struct {
 		id, source, title                                     string
@@ -232,7 +237,7 @@ func rebuildLegacyEvents(ctx context.Context, tx *sql.Tx, legacy []schemaColumn,
 		var id, source, title sql.NullString
 		if err = rows.Scan(&id, &source, &title, &event.detail, &event.startsAt, &event.endsAt, &event.status, &event.eventType, &event.url, &event.upcoming, &event.raw); err != nil {
 			rows.Close()
-			return fail()
+			return fail(err)
 		}
 		event.id, event.source, event.title = id.String, source.String, title.String
 		events = append(events, event)
@@ -240,14 +245,14 @@ func rebuildLegacyEvents(ctx context.Context, tx *sql.Tx, legacy []schemaColumn,
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
-		return fail()
+		return fail(err)
 	}
 	for _, statement := range []string{
 		`DROP TABLE IF EXISTS event_sources`, `DROP INDEX IF EXISTS events_starts_at_idx`,
 		`ALTER TABLE events RENAME TO events_legacy`, eventsDDL, sourcesDDL,
 	} {
 		if _, err = tx.ExecContext(ctx, statement); err != nil {
-			return fail()
+			return fail(err)
 		}
 	}
 	now := workflowTime(time.Now())
@@ -264,15 +269,15 @@ func rebuildLegacyEvents(ctx context.Context, tx *sql.Tx, legacy []schemaColumn,
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO events(id,source,source_item_id,source_key,title,detail,starts_on,starts_at,ends_at,timezone,time_precision,status,event_type,url,is_upcoming,provenance,manual_locked,created_at,updated_at,raw_json) VALUES(?,?,?,?,?,?,?,?,?,'Asia/Tokyo','exact',?,?,?,?,?,?,?,?,?)`,
 			event.id, event.source, event.id, event.id, event.title, event.detail, startsOn, event.startsAt, event.endsAt, event.status, event.eventType, event.url, event.upcoming.Int64, provenance, locked, now, now, event.raw); err != nil {
-			return fail()
+			return fail(err)
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO event_sources(event_id,source,source_item_id,source_key,url,raw_json,deleted_at,created_at,updated_at) VALUES(?,?,?,?,?,?,NULL,?,?)`,
 			event.id, event.source, event.id, event.id, event.url, event.raw, now, now); err != nil {
-			return fail()
+			return fail(err)
 		}
 	}
 	if _, err = tx.ExecContext(ctx, `DROP TABLE events_legacy`); err != nil {
-		return fail()
+		return fail(err)
 	}
 	return nil
 }
@@ -291,7 +296,7 @@ func hasColumn(columns []schemaColumn, name string) bool {
 func backfillUpgrade(ctx context.Context, tx *sql.Tx, added map[string]bool) error {
 	exec := func(query string, args ...any) error {
 		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return fmt.Errorf("%w: upgrade backfill failed", ErrSchema)
+			return fault.Wrap(ErrSchema, "upgrade backfill failed", err)
 		}
 		return nil
 	}
@@ -366,11 +371,11 @@ func backfillUpgrade(ctx context.Context, tx *sql.Tx, added map[string]bool) err
 	}
 	if added["media_links.kind"] {
 		if err := backfillMediaKinds(ctx, tx); err != nil {
-			return fmt.Errorf("%w: media kind backfill failed", ErrSchema)
+			return fault.Wrap(ErrSchema, "media kind backfill failed", err)
 		}
 	}
 	if err := backfillXPool(ctx, tx, workflowTime(time.Now())); err != nil {
-		return fmt.Errorf("%w: x pool backfill failed", ErrSchema)
+		return fault.Wrap(ErrSchema, "x pool backfill failed", err)
 	}
 	if added["llm_providers.capabilities_json"] {
 		if err := exec(`UPDATE llm_providers SET capabilities_json=CASE WHEN vision_capable=0 THEN '["text"]' ELSE '["text","image"]' END`); err != nil {
@@ -386,7 +391,7 @@ func backfillUpgrade(ctx context.Context, tx *sql.Tx, added map[string]bool) err
 	// provider-only order once; an empty model ID means the provider default.
 	var migrated int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM app_settings WHERE key='llm_route_targets_migrated'`).Scan(&migrated); err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	now := workflowTime(time.Now())
 	if migrated == 0 {
@@ -399,7 +404,7 @@ func backfillUpgrade(ctx context.Context, tx *sql.Tx, added map[string]bool) err
 	}
 	var retired int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM app_settings WHERE key='llm_default_model_retired'`).Scan(&retired); err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	// Until retireDefaultModel has run, the provider default model also
 	// appears in the model catalog. Afterwards a removed catalog model stays
@@ -440,14 +445,14 @@ func backfillEventCodes(ctx context.Context, tx *sql.Tx) error {
 	} {
 		result, err := tx.ExecContext(ctx, statement)
 		if err != nil {
-			return fmt.Errorf("%w: upgrade backfill failed", ErrSchema)
+			return fault.Wrap(ErrSchema, "upgrade backfill failed", err)
 		}
 		count, _ := result.RowsAffected()
 		changed += count
 	}
 	if changed > 0 {
 		if err := bumpRevision(ctx, tx, workflowTime(time.Now())); err != nil {
-			return fmt.Errorf("%w: upgrade backfill failed", ErrSchema)
+			return fault.Wrap(ErrSchema, "upgrade backfill failed", err)
 		}
 	}
 	return nil
@@ -461,14 +466,14 @@ func backfillPostLabels(ctx context.Context, tx *sql.Tx) error {
 	result, err := tx.ExecContext(ctx, `UPDATE posts SET label=CASE label WHEN 'DAILY / 近况' THEN ? ELSE ? END
 WHERE label IN ('DAILY / 近况','SCHEDULE / 日程')`, xsource.LabelDaily, xsource.LabelSchedule)
 	if err != nil {
-		return fmt.Errorf("%w: upgrade backfill failed", ErrSchema)
+		return fault.Wrap(ErrSchema, "upgrade backfill failed", err)
 	}
 	changed, _ := result.RowsAffected()
 	if changed == 0 {
 		return nil
 	}
 	if err = bumpRevision(ctx, tx, workflowTime(time.Now())); err != nil {
-		return fmt.Errorf("%w: upgrade backfill failed", ErrSchema)
+		return fault.Wrap(ErrSchema, "upgrade backfill failed", err)
 	}
 	return nil
 }
@@ -482,14 +487,14 @@ func backfillYoutubeEventTimePrecision(ctx context.Context, tx *sql.Tx) error {
 WHERE source='youtube' AND starts_at IS NOT NULL AND TRIM(starts_at)<>''
   AND time_precision='unknown' AND provenance='automatic' AND manual_locked=0 AND deleted_at IS NULL`)
 	if err != nil {
-		return fmt.Errorf("%w: upgrade backfill failed", ErrSchema)
+		return fault.Wrap(ErrSchema, "upgrade backfill failed", err)
 	}
 	changed, _ := result.RowsAffected()
 	if changed == 0 {
 		return nil
 	}
 	if err = bumpRevision(ctx, tx, workflowTime(time.Now())); err != nil {
-		return fmt.Errorf("%w: upgrade backfill failed", ErrSchema)
+		return fault.Wrap(ErrSchema, "upgrade backfill failed", err)
 	}
 	return nil
 }
@@ -518,7 +523,7 @@ WHERE kind IS NULL OR kind NOT IN ('stream','premiere','upload','unknown')`,
 	} {
 		result, err := tx.ExecContext(ctx, statement)
 		if err != nil {
-			return fmt.Errorf("%w: upgrade backfill failed", ErrSchema)
+			return fault.Wrap(ErrSchema, "upgrade backfill failed", err)
 		}
 		count, _ := result.RowsAffected()
 		changed += count
@@ -527,7 +532,7 @@ WHERE kind IS NULL OR kind NOT IN ('stream','premiere','upload','unknown')`,
 		return nil
 	}
 	if err := bumpRevision(ctx, tx, workflowTime(time.Now())); err != nil {
-		return fmt.Errorf("%w: upgrade backfill failed", ErrSchema)
+		return fault.Wrap(ErrSchema, "upgrade backfill failed", err)
 	}
 	return nil
 }
@@ -573,7 +578,7 @@ func mergeRouteQueue(ctx context.Context, tx *sql.Tx, now string) error {
  WHERE route IN (?,?,?) ORDER BY CASE route WHEN ? THEN 0 WHEN ? THEN 1 ELSE 2 END,priority,provider_id,model_id`,
 		stages[0], stages[1], stages[2], stages[0], stages[1])
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	type target struct{ provider, model string }
 	var targets []target
@@ -583,7 +588,7 @@ func mergeRouteQueue(ctx context.Context, tx *sql.Tx, now string) error {
 		var item target
 		if err = rows.Scan(&route, &item.provider, &item.model); err != nil {
 			rows.Close()
-			return ErrSchema
+			return fault.Wrap(ErrSchema, "", err)
 		}
 		if !seen[item] {
 			seen[item] = true
@@ -591,14 +596,14 @@ func mergeRouteQueue(ctx context.Context, tx *sql.Tx, now string) error {
 		}
 	}
 	if err = rows.Close(); err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	if err = rows.Err(); err != nil || len(targets) == 0 {
 		return err
 	}
 	var queued int
 	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM llm_route_targets WHERE route=?`, queue).Scan(&queued); err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	if queued == 0 {
 		for priority, item := range targets {
@@ -618,7 +623,7 @@ func mergeRouteQueue(ctx context.Context, tx *sql.Tx, now string) error {
 func seedVerifyQueue(ctx context.Context, tx *sql.Tx, now, marker string) error {
 	var seeded int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM app_settings WHERE key=?`, marker).Scan(&seeded); err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	if seeded > 0 {
 		return nil
@@ -627,7 +632,7 @@ func seedVerifyQueue(ctx context.Context, tx *sql.Tx, now, marker string) error 
  JOIN llm_models m ON m.provider_id=r.provider_id AND m.model_id=r.model_id
  WHERE r.route='schedule' ORDER BY r.priority,r.provider_id,r.model_id`)
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	type target struct{ provider, model string }
 	var targets []target
@@ -636,21 +641,21 @@ func seedVerifyQueue(ctx context.Context, tx *sql.Tx, now, marker string) error 
 		var tags string
 		if err = rows.Scan(&item.provider, &item.model, &tags); err != nil {
 			rows.Close()
-			return ErrSchema
+			return fault.Wrap(ErrSchema, "", err)
 		}
 		if imageTagged(tags) {
 			targets = append(targets, item)
 		}
 	}
 	if err = rows.Close(); err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	if err = rows.Err(); err != nil {
 		return err
 	}
 	var queued int
 	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM llm_route_targets WHERE route='verify'`).Scan(&queued); err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	if queued == 0 {
 		for priority, item := range targets {
@@ -691,7 +696,7 @@ func imageTagged(raw string) bool {
 func backfillRows(ctx context.Context, tx *sql.Tx, query, update string, derive func(string) any) error {
 	rows, err := tx.QueryContext(ctx, query)
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	type pending struct {
 		id    any
@@ -703,7 +708,7 @@ func backfillRows(ctx context.Context, tx *sql.Tx, query, update string, derive 
 		var url sql.NullString
 		if err = rows.Scan(&id, &url); err != nil {
 			rows.Close()
-			return ErrSchema
+			return fault.Wrap(ErrSchema, "", err)
 		}
 		if value := derive(url.String); value != nil {
 			updates = append(updates, pending{id, value})
@@ -712,11 +717,11 @@ func backfillRows(ctx context.Context, tx *sql.Tx, query, update string, derive 
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	for _, item := range updates {
 		if _, err = tx.ExecContext(ctx, update, item.value, item.id); err != nil {
-			return ErrSchema
+			return fault.Wrap(ErrSchema, "", err)
 		}
 	}
 	return nil
@@ -729,7 +734,7 @@ func backfillRows(ctx context.Context, tx *sql.Tx, query, update string, derive 
 func (s *Store) repairSelectedProfiles(ctx context.Context) error {
 	rows, err := s.db.QueryContext(ctx, `SELECT id,active_cache_path,active_sha256,active_mime_type FROM profile_media WHERE is_active=1`)
 	if err != nil {
-		return fmt.Errorf("%w: profile media unavailable", ErrSchema)
+		return fault.Wrap(ErrSchema, "profile media unavailable", err)
 	}
 	type selected struct {
 		id               string
@@ -740,14 +745,14 @@ func (s *Store) repairSelectedProfiles(ctx context.Context) error {
 		var item selected
 		if err = rows.Scan(&item.id, &item.path, &item.hash, &item.mime); err != nil {
 			rows.Close()
-			return fmt.Errorf("%w: profile media unavailable", ErrSchema)
+			return fault.Wrap(ErrSchema, "profile media unavailable", err)
 		}
 		items = append(items, item)
 	}
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
-		return fmt.Errorf("%w: profile media unavailable", ErrSchema)
+		return fault.Wrap(ErrSchema, "profile media unavailable", err)
 	}
 	type repair struct {
 		id         string
@@ -774,19 +779,19 @@ func (s *Store) repairSelectedProfiles(ctx context.Context) error {
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("%w: transaction", ErrUnavailable)
+		return fault.Wrap(ErrUnavailable, "transaction", err)
 	}
 	defer tx.Rollback()
 	for _, item := range repairs {
 		if _, err = tx.ExecContext(ctx, `UPDATE profile_media SET active_sha256=?,active_mime_type=? WHERE id=?`, item.hash, item.mime, item.id); err != nil {
-			return fmt.Errorf("%w: profile media repair", ErrUnavailable)
+			return fault.Wrap(ErrUnavailable, "profile media repair", err)
 		}
 	}
 	if err = bumpRevision(ctx, tx, workflowTime(time.Now())); err != nil {
-		return fmt.Errorf("%w: revision", ErrUnavailable)
+		return fault.Wrap(ErrUnavailable, "revision", err)
 	}
 	if err = tx.Commit(); err != nil && !errors.Is(err, sql.ErrTxDone) {
-		return fmt.Errorf("%w: profile media repair", ErrUnavailable)
+		return fault.Wrap(ErrUnavailable, "profile media repair", err)
 	}
 	return nil
 }

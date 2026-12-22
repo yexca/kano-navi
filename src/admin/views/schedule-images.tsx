@@ -494,7 +494,7 @@ export function ScheduleImageList({
     () => api.scheduleImages(range),
     [range?.from, range?.to],
   )
-  const items = images.data?.items || []
+  const items = useMemo(() => images.data?.items || [], [images.data])
   const visible = useMemo(
     () => items.filter((image) => matches(image, filter)),
     [items, filter],

@@ -239,6 +239,19 @@ func TestStreakIgnoresCancelledRunsAndSchedulesTurnedOff(t *testing.T) {
 	}
 }
 
+// A schedule list whose read breaks off is an error, not a shorter list that
+// would resolve the missing schedules' incidents.
+func TestStreakFailsWhenTheScheduleListBreaksOff(t *testing.T) {
+	store := openStore(t)
+	service, now := newTestService(t, store, true, Signals{})
+	exec(t, store, `ALTER TABLE source_schedules RENAME TO stored_schedules`)
+	// The second row overflows while the rows are read.
+	exec(t, store, `CREATE VIEW source_schedules AS SELECT 'x' AS source, 1 AS enabled UNION ALL SELECT abs(-9223372036854775807 - 1), 1`)
+	if found, err := service.failedStreaks(context.Background(), 3, now.at); err == nil {
+		t.Fatalf("a broken read answered %+v", found)
+	}
+}
+
 func TestStaleSourceRecordsWithoutSendingInDevelopment(t *testing.T) {
 	store := openStore(t)
 	service, now := newTestService(t, store, false, Signals{SkipSources: map[string]bool{"shop": true}})

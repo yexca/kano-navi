@@ -21,7 +21,6 @@ import {
 import { EmptyNote, Placeholder, SectionTitle } from "@/site/site-shell"
 import { ExternalLink, followCardLink } from "@/site/links"
 import { eventDetailText } from "@/lib/event-text"
-import { mediaSrcSet } from "@/lib/media"
 import { useAppSettings } from "@/app-settings"
 import { pickTranslation } from "@/components/translated-text"
 import {
@@ -54,6 +53,7 @@ import { emptyRuns } from "../week-days"
 import { ArchiveMore, ArchiveState } from "./archive-dialog"
 import { CalendarSubscribe } from "./calendar-subscribe"
 import { EventTagIcon } from "./event-tag"
+import { MediaImage } from "./media-image"
 import { LiveLinks, PlatformLinks } from "./platform-links"
 import { SheetDialog } from "./sheet-dialog"
 import { TranslatedTitle } from "./translated-title"
@@ -810,11 +810,11 @@ export function ScheduleMonth({
   t: Translator
 }) {
   const todayKey = dateKey(new Date(now))
-  const range = archiveRange("schedule", monthStart)
+  const { from, to } = archiveRange("schedule", monthStart)
   const items = archive?.items
   const byDay = useMemo(
-    () => groupByDay(items || [], range),
-    [items, range.from, range.to],
+    () => groupByDay(items || [], { from, to }),
+    [items, from, to],
   )
   const dayCounts = archive?.dayCounts || {}
   const monthPrefix = localDateKey(monthStart).slice(0, 8)
@@ -1017,9 +1017,11 @@ export function WeekGuide({
   const dataRange = shownRange || range
   const stale = shownRange != null && shownRange.from !== range.from
   const shownWeek = keyToDate(dataRange.from)
+  const weekStartId = dataRange.from
+  const weekEndId = dataRange.to
   const byDay = useMemo(
-    () => groupByDay(events, dataRange),
-    [events, dataRange.from, dataRange.to],
+    () => groupByDay(events, { from: weekStartId, to: weekEndId }),
+    [events, weekStartId, weekEndId],
   )
   const loaded = countEvents(byDay)
   const today = japanToday()
@@ -1027,8 +1029,6 @@ export function WeekGuide({
   const adjacentKey = adjacent.next || adjacent.previous
   const jumpTarget =
     !loaded && !total && adjacentKey ? keyToDate(adjacentKey) : null
-  const weekStartId = dataRange.from
-  const weekEndId = dataRange.to
   const scheduleImage = scheduleImages.find((asset) =>
     asset.url && asset.periodStart && asset.periodEnd
       ? asset.periodStart <= weekEndId && asset.periodEnd >= weekStartId
@@ -1164,12 +1164,11 @@ export function WeekGuide({
                 onClick={() => onOpenImage(scheduleImage)}
                 aria-label={t("schedule.imageView")}
               >
-                <img
-                  src={scheduleImage.url ?? undefined}
-                  srcSet={mediaSrcSet(scheduleImage.url)}
-                  sizes="240px"
+                <MediaImage
+                  item={scheduleImage}
                   alt={scheduleImage.alt || t("schedule.imageAlt")}
-                  loading="lazy"
+                  sizes="240px"
+                  t={t}
                 />
               </button>
               <div className="guide-image-copy">

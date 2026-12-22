@@ -2,9 +2,13 @@ package workflow
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"sync"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
 
@@ -53,19 +57,54 @@ func (q *Queue) dispatch(run *Run) {
 	go func() {
 		defer q.wg.Done()
 		defer cancel()
-		_, _ = q.Executor.ExecuteRun(ctx, run)
-		q.mu.Lock()
-		delete(q.cancels, run.ID)
-		// A retry may reserve this same durable ID after its terminal status
-		// commits but before this worker releases its process slot. Hand it off
-		// here instead of leaving the accepted retry queued indefinitely.
-		if !q.closed {
-			if next, err := q.Store.GetWorkflowRun(context.Background(), run.ID); err == nil && next.Status == "queued" {
-				q.dispatch(next)
-			}
+		q.execute(ctx, run)
+		if err := oplog.Protect(func() error { return q.release(run.ID) }); err != nil {
+			oplog.Failure("workflow run not handed off", err, "run", run.ID)
 		}
-		q.mu.Unlock()
 	}()
+}
+
+// execute runs one run to its settlement and logs why it stopped early. The
+// executor settles the run as it unwinds, a panic included, so the queue goes
+// on with the next one.
+func (q *Queue) execute(ctx context.Context, run *Run) {
+	err := oplog.Protect(func() error {
+		_, err := q.Executor.ExecuteRun(ctx, run)
+		return err
+	})
+	_, panicked := fault.As[*oplog.Panic](err)
+	switch {
+	case err == nil:
+	case !panicked && errors.Is(ctx.Err(), context.Canceled):
+		// An operator or a shutdown ended the run.
+	case errors.Is(err, sqlite.ErrWorkflowBusy):
+		// Another process claimed the run first, or the database stayed
+		// locked; recovery picks up what is left.
+		slog.Warn("workflow run stopped", "run", run.ID, "workflow", run.WorkflowID, oplog.Cause(err))
+	default:
+		oplog.Failure("workflow run stopped", err, "run", run.ID, "workflow", run.WorkflowID)
+	}
+}
+
+// release frees the run's process slot.
+func (q *Queue) release(id string) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	delete(q.cancels, id)
+	if q.closed {
+		return nil
+	}
+	// A retry may reserve this same durable ID after its terminal status
+	// commits but before this worker releases its process slot. Hand it off
+	// here instead of leaving the accepted retry queued indefinitely.
+	next, err := q.Store.GetWorkflowRun(context.Background(), id)
+	if err != nil {
+		return err
+	}
+	if next.Status == "queued" {
+		q.dispatch(next)
+	}
+	return nil
 }
 func (q *Queue) Cancel(ctx context.Context, id string) error {
 	if err := q.Executor.Cancel(ctx, id); err != nil {
@@ -111,6 +150,7 @@ func (q *Queue) StartRecovery() {
 	q.wg.Add(1)
 	go func() {
 		defer q.wg.Done()
+		var loop oplog.Loop
 		ticker := time.NewTicker(30 * time.Second)
 		defer ticker.Stop()
 		for {
@@ -118,7 +158,7 @@ func (q *Queue) StartRecovery() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				_ = q.Recover(ctx)
+				_ = loop.Run(ctx, "workflow recovery", q.Recover)
 			}
 		}
 	}()

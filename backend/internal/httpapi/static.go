@@ -18,6 +18,13 @@ import (
 	"github.com/yexca/kano-navi/backend/internal/cdn"
 )
 
+// pagePolicy is the Content-Security-Policy of index.html: no other site
+// frames the pages, the operator console included, and injected markup
+// cannot add plugins, a base address or a form that posts elsewhere. It
+// names no script, style, image or connection source, since those depend on
+// the CDN and the page's inline theme script.
+const pagePolicy = "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+
 // maxIndexBytes bounds the index.html read for rendering and validation.
 const maxIndexBytes = 1 << 20
 
@@ -294,6 +301,9 @@ func (s *staticSite) serve(w http.ResponseWriter, r *http.Request, name, relativ
 	modified := info.ModTime()
 	rewritten := s.publicOrigin != "" || s.cdnBase != "" || tags != nil
 	if relative == "index.html" {
+		w.Header().Set("Content-Security-Policy", pagePolicy)
+		// For browsers that do not know frame-ancestors.
+		w.Header().Set("X-Frame-Options", "DENY")
 		page, err := io.ReadAll(io.LimitReader(file, maxIndexBytes+1))
 		if err != nil || len(page) > maxIndexBytes {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "api_not_found"}, "")

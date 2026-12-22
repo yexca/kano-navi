@@ -75,6 +75,12 @@ timers to check retry cadence, its cap, deadlines, overlapping-work
 prevention, stale responses and disposal. `tests/latest-wins.test.ts` checks
 that LLM queue saves keep one request in flight per queue, send only the
 latest waiting order and drop edits made on top of a refused save.
+`tests/image-fallback.test.ts` fails each board and post image and checks its
+missing state, its link or opener and its recovery on a new URL.
+`tests/section-boundary.test.ts` checks that a board section that cannot
+render leaves the others and recovers. `tests/admin-editors.test.ts` drives
+the console's entry dialog, video editor and merges, and checks what each
+save, reset, refusal and undo sends.
 `tests/history-media.test.ts` checks
 the history catalog, the shipped image bytes and packaging validation.
 `tests/lineblog.test.ts` packages a synthetic LINE BLOG archive and checks the

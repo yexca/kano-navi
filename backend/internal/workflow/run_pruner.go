@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
 
@@ -45,13 +46,22 @@ func (p *RunPruner) Start() {
 	p.wg.Add(1)
 	go func() {
 		defer p.wg.Done()
-		_, _ = p.Prune(ctx)
+		var loop oplog.Loop
+		prune := func() {
+			if err := loop.Run(ctx, "run pruning", func(ctx context.Context) error {
+				_, err := p.Prune(ctx)
+				return err
+			}); err != nil && ctx.Err() == nil {
+				p.fail()
+			}
+		}
+		prune()
 		t := time.NewTicker(p.interval())
 		defer t.Stop()
 		for {
 			select {
 			case <-t.C:
-				_, _ = p.Prune(ctx)
+				prune()
 			case <-ctx.Done():
 				return
 			}
@@ -92,6 +102,13 @@ func (p *RunPruner) Prune(ctx context.Context) (int, error) {
 	p.last.at, p.last.deleted, p.last.deletedCaptures, p.last.failed = &now, deleted, deletedCaptures, err != nil
 	p.mu.Unlock()
 	return deleted, err
+}
+
+// fail records a pass that ended without its own outcome.
+func (p *RunPruner) fail() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.last.failed = true
 }
 
 // Status reports the newest pass for the console.

@@ -107,7 +107,7 @@ func (a *Admin) response(config Config) settingsResponse {
 func (a *Admin) get(w http.ResponseWriter, r *http.Request) {
 	config, err := a.pool.Config(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "proxy_settings_unavailable")
+		httpx.Unavailable(w, "proxy_settings_unavailable", err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, a.response(config))
@@ -145,7 +145,7 @@ func (a *Admin) put(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, secretstore.ErrKeyRequired):
 		httpx.WriteCode(w, http.StatusServiceUnavailable, "secrets_key_unavailable")
 	case errors.Is(err, ErrUnavailable):
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "proxy_settings_unavailable")
+		httpx.Unavailable(w, "proxy_settings_unavailable", err)
 	case err != nil:
 		httpx.WriteError(w, err)
 	default:
@@ -249,7 +249,7 @@ func (a *Admin) test(w http.ResponseWriter, r *http.Request) {
 	}
 	config, err := a.pool.Config(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "proxy_settings_unavailable")
+		httpx.Unavailable(w, "proxy_settings_unavailable", err)
 		return
 	}
 	var proxy *Proxy

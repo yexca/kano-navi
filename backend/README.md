@@ -2,8 +2,8 @@
 
 This module is the backend. `kano-go serve` runs the whole site: public API,
 operator console, workflows and timers, historical source windows, schedule
-extraction, MCP and the built frontend. `kano-go seed`, `sync`, `migrate-llm`
-and `healthcheck` are its maintenance commands.
+extraction, MCP and the built frontend. `kano-go seed`, `sync`, `backup`,
+`migrate-llm` and `healthcheck` are its maintenance commands.
 
 From the repository root, `make build && make start` runs it against `data/`,
 `dist/` and `.env`; `make dev` runs it behind Vite; `make docker-build` builds

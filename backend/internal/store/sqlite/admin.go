@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	bilisource "github.com/yexca/kano-navi/backend/internal/source/bilibili"
 )
 
@@ -577,7 +578,7 @@ func (s *Store) ListAdminPosts(ctx context.Context, f AdminPostFilter) (AdminPag
 	where := strings.Join(clauses, " AND ")
 	var total int
 	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM posts p LEFT JOIN post_llm_states s ON s.post_id=p.id WHERE "+where, args...).Scan(&total); err != nil {
-		return AdminPage[AdminPost]{}, fmt.Errorf("%w: admin posts unavailable", ErrUnavailable)
+		return AdminPage[AdminPost]{}, fault.Wrap(ErrUnavailable, "admin posts unavailable", err)
 	}
 	totalPages := pageCount(total, pageSize)
 	page = safePage(page, totalPages)
@@ -585,7 +586,7 @@ func (s *Store) ListAdminPosts(ctx context.Context, f AdminPostFilter) (AdminPag
 	query := `SELECT p.id,p.source,p.account_handle,p.text,p.published_at,p.url,p.media_url,p.media_alt,COALESCE(s.status,'never'),s.route,s.last_attempt_at,s.last_processed_at,s.last_error,s.last_extraction_id,COALESCE(s.reprocess_requested,0),COALESCE(s.failure_count,0),s.next_attempt_at,p.quote_json,p.quote_hidden_at,p.refresh_requested_at,p.hidden_at,p.shown_at,p.promoted_at,p.promoted_at IS NOT NULL AND ` + postDemotedSQL("p") + `,` + postGoneAtSQL("p") + `,p.upstream_kind,` + postShownSQL("p") + ` FROM posts p LEFT JOIN post_llm_states s ON s.post_id=p.id WHERE ` + where + ` ORDER BY julianday(p.published_at) DESC,p.id ASC LIMIT ? OFFSET ?`
 	rows, err := s.db.QueryContext(ctx, query, append(args, pageSize, offset)...)
 	if err != nil {
-		return AdminPage[AdminPost]{}, fmt.Errorf("%w: admin posts unavailable", ErrUnavailable)
+		return AdminPage[AdminPost]{}, fault.Wrap(ErrUnavailable, "admin posts unavailable", err)
 	}
 	defer rows.Close()
 	items := []AdminPost{}
@@ -597,7 +598,7 @@ func (s *Store) ListAdminPosts(ctx context.Context, f AdminPostFilter) (AdminPag
 		var extraction sql.NullInt64
 		var requested, failures int
 		if err := rows.Scan(&p.ID, &p.Source, &account, &p.Text, &p.PublishedAt, &p.URL, &mediaURL, &mediaAlt, &p.LLMStatus, &route, &lastAttempt, &lastProcessed, &lastError, &extraction, &requested, &failures, &retryAt, &quote, &quoteHidden, &refreshRequested, &hidden, &shown, &promoted, &p.Demoted, &upstreamDeleted, &upstreamKind, &p.Visible); err != nil {
-			return AdminPage[AdminPost]{}, fmt.Errorf("%w: admin posts unavailable", ErrUnavailable)
+			return AdminPage[AdminPost]{}, fault.Wrap(ErrUnavailable, "admin posts unavailable", err)
 		}
 		p.AccountHandle = nullString(account)
 		p.MediaURL = nullString(mediaURL)
@@ -623,7 +624,7 @@ func (s *Store) ListAdminPosts(ctx context.Context, f AdminPostFilter) (AdminPag
 		items = append(items, p)
 	}
 	if err := rows.Err(); err != nil {
-		return AdminPage[AdminPost]{}, fmt.Errorf("%w: admin posts unavailable", ErrUnavailable)
+		return AdminPage[AdminPost]{}, fault.Wrap(ErrUnavailable, "admin posts unavailable", err)
 	}
 	// Release the single connection before resolving each cached image.
 	rows.Close()
@@ -631,18 +632,18 @@ func (s *Store) ListAdminPosts(ctx context.Context, f AdminPostFilter) (AdminPag
 	// batches; each post then resolves from the read's memo.
 	ctx = withReadMemo(ctx)
 	if err := s.prefetchAdminPostMedia(ctx, items); err != nil {
-		return AdminPage[AdminPost]{}, fmt.Errorf("%w: admin posts unavailable", ErrUnavailable)
+		return AdminPage[AdminPost]{}, fault.Wrap(ErrUnavailable, "admin posts unavailable", err)
 	}
 	if err := s.attachAdminPostSchedules(ctx, items); err != nil {
-		return AdminPage[AdminPost]{}, fmt.Errorf("%w: admin posts unavailable", ErrUnavailable)
+		return AdminPage[AdminPost]{}, fault.Wrap(ErrUnavailable, "admin posts unavailable", err)
 	}
 	for i := range items {
 		if err := s.resolveAdminPostMedia(ctx, &items[i]); err != nil {
-			return AdminPage[AdminPost]{}, fmt.Errorf("%w: admin posts unavailable", ErrUnavailable)
+			return AdminPage[AdminPost]{}, fault.Wrap(ErrUnavailable, "admin posts unavailable", err)
 		}
 		quote, err := s.mapQuote(ctx, items[i].Source, items[i].ID, quotes[items[i].ID])
 		if err != nil {
-			return AdminPage[AdminPost]{}, fmt.Errorf("%w: admin posts unavailable", ErrUnavailable)
+			return AdminPage[AdminPost]{}, fault.Wrap(ErrUnavailable, "admin posts unavailable", err)
 		}
 		items[i].Quote = adminQuote(quote)
 	}
@@ -654,7 +655,7 @@ func (s *Store) ListAdminPosts(ctx context.Context, f AdminPostFilter) (AdminPag
 	}
 	translations, err := s.AdminTranslations(ctx, TranslationOwnerPost, ids)
 	if err != nil {
-		return AdminPage[AdminPost]{}, fmt.Errorf("%w: admin posts unavailable", ErrUnavailable)
+		return AdminPage[AdminPost]{}, fault.Wrap(ErrUnavailable, "admin posts unavailable", err)
 	}
 	for i := range items {
 		if translation, ok := translations[items[i].ID]; ok {
@@ -762,37 +763,37 @@ func (s *Store) ListAdminVideos(ctx context.Context, f AdminVideoFilter) (AdminV
 	where := strings.Join(clauses, " AND ")
 	var total int
 	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM videos v WHERE "+where, args...).Scan(&total); err != nil {
-		return AdminVideosPage{}, fmt.Errorf("%w: admin videos unavailable", ErrUnavailable)
+		return AdminVideosPage{}, fault.Wrap(ErrUnavailable, "admin videos unavailable", err)
 	}
 	totalPages := pageCount(total, pageSize)
 	page = safePage(page, totalPages)
 	offset := (page - 1) * pageSize
 	rows, err := s.db.QueryContext(ctx, `SELECT `+adminVideoColumns+` FROM videos v WHERE `+where+` ORDER BY julianday(COALESCE(v.scheduled_at,v.published_at)) DESC,v.id ASC LIMIT ? OFFSET ?`, append(args, pageSize, offset)...)
 	if err != nil {
-		return AdminVideosPage{}, fmt.Errorf("%w: admin videos unavailable", ErrUnavailable)
+		return AdminVideosPage{}, fault.Wrap(ErrUnavailable, "admin videos unavailable", err)
 	}
 	defer rows.Close()
 	items := []AdminVideo{}
 	for rows.Next() {
 		v, err := scanAdminVideo(rows)
 		if err != nil {
-			return AdminVideosPage{}, fmt.Errorf("%w: admin videos unavailable", ErrUnavailable)
+			return AdminVideosPage{}, fault.Wrap(ErrUnavailable, "admin videos unavailable", err)
 		}
 		items = append(items, v)
 	}
 	if err := rows.Err(); err != nil {
-		return AdminVideosPage{}, fmt.Errorf("%w: admin videos unavailable", ErrUnavailable)
+		return AdminVideosPage{}, fault.Wrap(ErrUnavailable, "admin videos unavailable", err)
 	}
 	// Release the single connection before resolving each cached thumbnail.
 	rows.Close()
 	if err := s.resolveAdminThumbnails(ctx, items); err != nil {
-		return AdminVideosPage{}, fmt.Errorf("%w: admin videos unavailable", ErrUnavailable)
+		return AdminVideosPage{}, fault.Wrap(ErrUnavailable, "admin videos unavailable", err)
 	}
 	if err := s.attachAdminVideoTranslations(ctx, items); err != nil {
-		return AdminVideosPage{}, fmt.Errorf("%w: admin videos unavailable", ErrUnavailable)
+		return AdminVideosPage{}, fault.Wrap(ErrUnavailable, "admin videos unavailable", err)
 	}
 	if err := s.attachAdminVideoAlternates(ctx, items); err != nil {
-		return AdminVideosPage{}, fmt.Errorf("%w: admin videos unavailable", ErrUnavailable)
+		return AdminVideosPage{}, fault.Wrap(ErrUnavailable, "admin videos unavailable", err)
 	}
 	featured, err := s.adminFeaturedVideo(ctx, featuredID, items)
 	if err != nil {
@@ -924,17 +925,17 @@ func (s *Store) AdminVideoByID(ctx context.Context, id string) (AdminVideo, erro
 		return AdminVideo{}, ErrVideoNotFound
 	}
 	if err != nil {
-		return AdminVideo{}, fmt.Errorf("%w: video unavailable", ErrUnavailable)
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "video unavailable", err)
 	}
 	if err = s.resolveAdminThumbnail(ctx, &v); err != nil {
-		return AdminVideo{}, fmt.Errorf("%w: video unavailable", ErrUnavailable)
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "video unavailable", err)
 	}
 	one := []AdminVideo{v}
 	if err = s.attachAdminVideoTranslations(ctx, one); err != nil {
-		return AdminVideo{}, fmt.Errorf("%w: video unavailable", ErrUnavailable)
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "video unavailable", err)
 	}
 	if err = s.attachAdminVideoAlternates(ctx, one); err != nil {
-		return AdminVideo{}, fmt.Errorf("%w: video unavailable", ErrUnavailable)
+		return AdminVideo{}, fault.Wrap(ErrUnavailable, "video unavailable", err)
 	}
 	return one[0], nil
 }
@@ -954,28 +955,28 @@ func (s *Store) adminVideosByID(ctx context.Context, ids []string) (map[string]A
 	for _, chunk := range translationChunks(unique) {
 		rows, err := s.db.QueryContext(ctx, `SELECT `+adminVideoColumns+` FROM videos v WHERE v.id IN (`+placeholders(len(chunk))+`)`, idArgs(chunk)...)
 		if err != nil {
-			return nil, fmt.Errorf("%w: videos unavailable", ErrUnavailable)
+			return nil, fault.Wrap(ErrUnavailable, "videos unavailable", err)
 		}
 		for rows.Next() {
 			v, err := scanAdminVideo(rows)
 			if err != nil {
 				rows.Close()
-				return nil, fmt.Errorf("%w: videos unavailable", ErrUnavailable)
+				return nil, fault.Wrap(ErrUnavailable, "videos unavailable", err)
 			}
 			items = append(items, v)
 		}
 		if err = errors.Join(rows.Err(), rows.Close()); err != nil {
-			return nil, fmt.Errorf("%w: videos unavailable", ErrUnavailable)
+			return nil, fault.Wrap(ErrUnavailable, "videos unavailable", err)
 		}
 	}
 	if err := s.resolveAdminThumbnails(ctx, items); err != nil {
-		return nil, fmt.Errorf("%w: videos unavailable", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "videos unavailable", err)
 	}
 	if err := s.attachAdminVideoTranslations(ctx, items); err != nil {
-		return nil, fmt.Errorf("%w: videos unavailable", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "videos unavailable", err)
 	}
 	if err := s.attachAdminVideoAlternates(ctx, items); err != nil {
-		return nil, fmt.Errorf("%w: videos unavailable", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "videos unavailable", err)
 	}
 	out := make(map[string]AdminVideo, len(items))
 	for _, v := range items {
@@ -1001,7 +1002,7 @@ func (s *Store) adminFeaturedVideo(ctx context.Context, id *string, listed []Adm
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: featured video unavailable", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "featured video unavailable", err)
 	}
 	return &v, nil
 }
@@ -1016,7 +1017,7 @@ func (s *Store) featuredVideoID(ctx context.Context) (*string, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: featured video unavailable", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "featured video unavailable", err)
 	}
 	if !value.Valid || strings.TrimSpace(value.String) == "" {
 		return nil, nil
@@ -1027,7 +1028,7 @@ func (s *Store) featuredVideoID(ctx context.Context) (*string, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: featured video unavailable", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "featured video unavailable", err)
 	}
 	return &value.String, nil
 }
@@ -1086,7 +1087,7 @@ func (s *Store) ListAdminEvents(ctx context.Context, f AdminEventFilter) (AdminP
 	where := strings.Join(clauses, " AND ")
 	var total int
 	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM events e WHERE "+where, args...).Scan(&total); err != nil {
-		return AdminPage[AdminEvent]{}, fmt.Errorf("%w: admin events unavailable", ErrUnavailable)
+		return AdminPage[AdminEvent]{}, fault.Wrap(ErrUnavailable, "admin events unavailable", err)
 	}
 	totalPages := pageCount(total, pageSize)
 	page = safePage(page, totalPages)
@@ -1096,23 +1097,23 @@ func (s *Store) ListAdminEvents(ctx context.Context, f AdminEventFilter) (AdminP
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT `+adminEventColumns(f.Today)+` FROM events e WHERE `+where+` ORDER BY COALESCE(julianday(e.starts_at),julianday(e.starts_on || 'T23:59:59.999+09:00')) `+direction+`,e.id ASC LIMIT ? OFFSET ?`, append(args, pageSize, (page-1)*pageSize)...)
 	if err != nil {
-		return AdminPage[AdminEvent]{}, fmt.Errorf("%w: admin events unavailable", ErrUnavailable)
+		return AdminPage[AdminEvent]{}, fault.Wrap(ErrUnavailable, "admin events unavailable", err)
 	}
 	defer rows.Close()
 	items := []AdminEvent{}
 	for rows.Next() {
 		e, err := scanAdminEvent(rows)
 		if err != nil {
-			return AdminPage[AdminEvent]{}, fmt.Errorf("%w: admin events unavailable", ErrUnavailable)
+			return AdminPage[AdminEvent]{}, fault.Wrap(ErrUnavailable, "admin events unavailable", err)
 		}
 		items = append(items, e)
 	}
 	if err := rows.Err(); err != nil {
-		return AdminPage[AdminEvent]{}, fmt.Errorf("%w: admin events unavailable", ErrUnavailable)
+		return AdminPage[AdminEvent]{}, fault.Wrap(ErrUnavailable, "admin events unavailable", err)
 	}
 	_ = rows.Close()
 	if err := s.attachAdminPlatforms(ctx, items); err != nil {
-		return AdminPage[AdminEvent]{}, fmt.Errorf("%w: admin events unavailable", ErrUnavailable)
+		return AdminPage[AdminEvent]{}, fault.Wrap(ErrUnavailable, "admin events unavailable", err)
 	}
 	return AdminPage[AdminEvent]{Items: items, Page: page, PageSize: pageSize, Total: total, TotalPages: totalPages}, nil
 }
@@ -1215,33 +1216,44 @@ func (s *Store) attachAdminPlatforms(ctx context.Context, items []AdminEvent) er
 	return nil
 }
 
+// adminCountsSQL reads the console's aggregates; ?1 is today. The console
+// polls it, so it never walks the posts table, whose rows are wide: the live
+// posts are all posts less the deleted ones, each counted from an index, and
+// the failed posts are looked up from the few states that say so
+// (postStateIDsSQL) before their visibility is judged.
+func adminCountsSQL(today string) string {
+	failedTranslation := TranslationFailedSQL(TranslationOwnerPost, "p")
+	failedStates := postStateIDsSQL("status='failed'")
+	failedExtractions := `SELECT post_id FROM post_llm_states WHERE status='failed'`
+	attention := EventAttentionSQL("events", today)
+	return `SELECT
+	  (SELECT COUNT(*) FROM events WHERE deleted_at IS NULL AND merged_into IS NULL AND starts_on >= ? AND cancellation_status <> 'manual_confirmed'),
+	  (SELECT COUNT(*) FROM events WHERE deleted_at IS NULL AND merged_into IS NULL),
+	  (SELECT COUNT(*) FROM posts)-(SELECT COUNT(*) FROM posts WHERE deleted_at IS NOT NULL),
+	  (SELECT COUNT(*) FROM videos),
+	  (SELECT COUNT(*) FROM assets a LEFT JOIN schedule_asset_reviews r ON r.asset_id=a.id WHERE ` + ScheduleImagePendingSQL("a", "r") + `),
+	  (SELECT COUNT(*) FROM events WHERE ` + attention + `='` + AttentionSuspected + `'),
+	  (SELECT COUNT(*) FROM events WHERE ` + attention + `='` + AttentionUnlisted + `'),
+	  (SELECT COUNT(*) FROM events WHERE ` + attention + `='` + AttentionUncertain + `'),
+	  (SELECT COUNT(*) FROM posts p LEFT JOIN post_llm_states s ON s.post_id=p.id WHERE p.id IN (` + failedExtractions + ` UNION ` + failedStates + `) AND p.deleted_at IS NULL AND (s.status='failed' OR (` + TranslatedPostSQL("p") + ` AND ` + failedTranslation + `))),
+	  (SELECT COUNT(*) FROM post_llm_states WHERE status='failed' AND post_id NOT IN (SELECT id FROM posts WHERE deleted_at IS NOT NULL)),
+	  (SELECT COUNT(*) FROM posts p WHERE p.id IN (` + failedStates + `) AND ` + TranslatedPostSQL("p") + ` AND ` + failedTranslation + `)`
+}
+
 // AdminCounts reads the overview aggregates. today is the current Japan date;
 // upcoming events start on or after it and are not confirmed cancellations.
 func (s *Store) AdminCounts(ctx context.Context, today string) (AdminCounts, error) {
 	var c AdminCounts
-	failedTranslation := TranslationFailedSQL(TranslationOwnerPost, "p")
-	attention := EventAttentionSQL("events", today)
-	err := s.db.QueryRowContext(ctx, `SELECT
-	  (SELECT COUNT(*) FROM events WHERE deleted_at IS NULL AND merged_into IS NULL AND starts_on >= ? AND cancellation_status <> 'manual_confirmed'),
-	  (SELECT COUNT(*) FROM events WHERE deleted_at IS NULL AND merged_into IS NULL),
-	  (SELECT COUNT(*) FROM posts WHERE deleted_at IS NULL),
-	  (SELECT COUNT(*) FROM videos),
-	  (SELECT COUNT(*) FROM assets a LEFT JOIN schedule_asset_reviews r ON r.asset_id=a.id WHERE `+ScheduleImagePendingSQL("a", "r")+`),
-	  (SELECT COUNT(*) FROM events WHERE `+attention+`='`+AttentionSuspected+`'),
-	  (SELECT COUNT(*) FROM events WHERE `+attention+`='`+AttentionUnlisted+`'),
-	  (SELECT COUNT(*) FROM events WHERE `+attention+`='`+AttentionUncertain+`'),
-	  (SELECT COUNT(*) FROM posts p LEFT JOIN post_llm_states s ON s.post_id=p.id WHERE p.deleted_at IS NULL AND (s.status='failed' OR (`+TranslatedPostSQL("p")+` AND `+failedTranslation+`))),
-	  (SELECT COUNT(*) FROM post_llm_states WHERE status='failed' AND post_id NOT IN (SELECT id FROM posts WHERE deleted_at IS NOT NULL)),
-	  (SELECT COUNT(*) FROM posts p WHERE `+TranslatedPostSQL("p")+` AND `+failedTranslation+`)`, today).Scan(
+	err := s.db.QueryRowContext(ctx, adminCountsSQL(today), today).Scan(
 		&c.UpcomingEvents, &c.Events, &c.Posts, &c.Videos, &c.PendingImages, &c.SuspectedCancellations, &c.UnlistedEvents, &c.UncertainEvents, &c.FailedPosts, &c.FailedExtractions, &c.FailedTranslations)
 	if err != nil {
-		return AdminCounts{}, fmt.Errorf("%w: admin counts unavailable", ErrUnavailable)
+		return AdminCounts{}, fault.Wrap(ErrUnavailable, "admin counts unavailable", err)
 	}
 	if c.VideoMerges, err = videoMergeDecisions(ctx, s.db); err != nil {
-		return AdminCounts{}, fmt.Errorf("%w: admin counts unavailable", ErrUnavailable)
+		return AdminCounts{}, fault.Wrap(ErrUnavailable, "admin counts unavailable", err)
 	}
 	if c.BilibiliForms, err = bilibiliFormDecisions(ctx, s.db); err != nil {
-		return AdminCounts{}, fmt.Errorf("%w: admin counts unavailable", ErrUnavailable)
+		return AdminCounts{}, fault.Wrap(ErrUnavailable, "admin counts unavailable", err)
 	}
 	return c, nil
 }
@@ -1252,14 +1264,14 @@ func (s *Store) SourceLastSuccess(ctx context.Context) (map[string]*string, erro
 	out := map[string]*string{"x": nil, XRelatedStep: nil, "youtube": nil, "bilibili": nil, ShopSource: nil}
 	rows, err := s.db.QueryContext(ctx, `SELECT source, MAX(last_success_at) FROM sync_state WHERE source IN ('x',?,'youtube','bilibili','shop') GROUP BY source`, XRelatedSource)
 	if err != nil {
-		return nil, fmt.Errorf("%w: sync state unavailable", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "sync state unavailable", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var source string
 		var at sql.NullString
 		if err := rows.Scan(&source, &at); err != nil {
-			return nil, fmt.Errorf("%w: sync state unavailable", ErrUnavailable)
+			return nil, fault.Wrap(ErrUnavailable, "sync state unavailable", err)
 		}
 		// The related accounts' rows are the x_related timer's reads.
 		if source == XRelatedSource {
@@ -1268,7 +1280,7 @@ func (s *Store) SourceLastSuccess(ctx context.Context) (map[string]*string, erro
 		out[source] = nullString(at)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("%w: sync state unavailable", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "sync state unavailable", err)
 	}
 	return out, nil
 }
@@ -1288,13 +1300,13 @@ func (s *Store) ListAdminRunsPage(ctx context.Context, page, pageSize int, jobID
 	where := strings.Join(clauses, " AND ")
 	var total int
 	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM sync_runs WHERE "+where, args...).Scan(&total); err != nil {
-		return AdminRunsPage{}, fmt.Errorf("%w: admin runs unavailable", ErrUnavailable)
+		return AdminRunsPage{}, fault.Wrap(ErrUnavailable, "admin runs unavailable", err)
 	}
 	totalPages := pageCount(total, pageSize)
 	page = safePage(page, totalPages)
 	rows, err := s.db.QueryContext(ctx, `SELECT id,source,started_at,finished_at,status,message,counts_json,triggered_by,job_id FROM sync_runs WHERE `+where+` ORDER BY COALESCE(finished_at,started_at) DESC,id DESC LIMIT ? OFFSET ?`, append(args, pageSize, (page-1)*pageSize)...)
 	if err != nil {
-		return AdminRunsPage{}, fmt.Errorf("%w: admin runs unavailable", ErrUnavailable)
+		return AdminRunsPage{}, fault.Wrap(ErrUnavailable, "admin runs unavailable", err)
 	}
 	defer rows.Close()
 	items := []AdminRun{}
@@ -1302,7 +1314,7 @@ func (s *Store) ListAdminRunsPage(ctx context.Context, page, pageSize int, jobID
 		var run AdminRun
 		var finished, message, counts, triggered, job sql.NullString
 		if err := rows.Scan(&run.ID, &run.Source, &run.StartedAt, &finished, &run.Status, &message, &counts, &triggered, &job); err != nil {
-			return AdminRunsPage{}, fmt.Errorf("%w: admin runs unavailable", ErrUnavailable)
+			return AdminRunsPage{}, fault.Wrap(ErrUnavailable, "admin runs unavailable", err)
 		}
 		run.FinishedAt = nullString(finished)
 		run.Message = sanitizeRunMessage(message)
@@ -1312,7 +1324,7 @@ func (s *Store) ListAdminRunsPage(ctx context.Context, page, pageSize int, jobID
 		items = append(items, run)
 	}
 	if err := rows.Err(); err != nil {
-		return AdminRunsPage{}, fmt.Errorf("%w: admin runs unavailable", ErrUnavailable)
+		return AdminRunsPage{}, fault.Wrap(ErrUnavailable, "admin runs unavailable", err)
 	}
 	return AdminRunsPage{Runs: items, Page: page, PageSize: pageSize, Total: total, TotalPages: totalPages, HasPrevious: page > 1, HasNext: page < totalPages}, nil
 }

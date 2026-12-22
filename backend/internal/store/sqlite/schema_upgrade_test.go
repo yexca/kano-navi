@@ -32,7 +32,7 @@ func olderSnapshot(t *testing.T) (string, string) {
 	for _, statement := range []string{
 		`ALTER TABLE media_assets DROP COLUMN retry_attempts`, `ALTER TABLE media_assets DROP COLUMN next_retry_at`,
 		`DROP INDEX events_instant_idx`, `DROP INDEX events_source_item_idx`, `DROP INDEX events_stream_identity_idx`,
-		`DROP INDEX posts_instant_idx`, `DROP INDEX posts_url_published_at_idx`, `DROP INDEX posts_account_instant_idx`, `DROP INDEX posts_bilibili_account_idx`, `DROP INDEX videos_instant_idx`, `DROP INDEX videos_schedule_instant_idx`,
+		`DROP INDEX posts_instant_idx`, `DROP INDEX posts_url_published_at_idx`, `DROP INDEX posts_account_instant_idx`, `DROP INDEX posts_bilibili_account_idx`, `DROP INDEX posts_refresh_requested_idx`, `DROP INDEX videos_instant_idx`, `DROP INDEX videos_schedule_instant_idx`,
 		`CREATE INDEX posts_account_handle_idx ON posts (account_handle, published_at DESC)`, `CREATE INDEX posts_published_at_idx ON posts (published_at DESC)`,
 		`ALTER TABLE assets DROP COLUMN asset_version`, `ALTER TABLE assets DROP COLUMN period_start`, `ALTER TABLE assets DROP COLUMN period_end`,
 		`ALTER TABLE assets DROP COLUMN period_basis`, `ALTER TABLE assets DROP COLUMN manual_period_start`, `ALTER TABLE assets DROP COLUMN manual_period_end`,
@@ -129,7 +129,7 @@ func TestStandaloneUpgradesOlderSnapshotAdditively(t *testing.T) {
 		`SELECT title FROM resources WHERE id=9`:                                                     "official site",
 		`SELECT active_sha256||'/'||active_mime_type FROM profile_media WHERE id='synthetic-avatar'`: digest.SHA256Hex(png) + "/image/png",
 
-		`SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN('events_instant_idx','events_stream_identity_idx','posts_instant_idx','posts_url_published_at_idx','videos_instant_idx','videos_schedule_instant_idx','events_source_item_idx','schedule_asset_reviews_status_idx','posts_account_instant_idx','posts_bilibili_account_idx')`: "10",
+		`SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN('events_instant_idx','events_stream_identity_idx','posts_instant_idx','posts_url_published_at_idx','videos_instant_idx','videos_schedule_instant_idx','events_source_item_idx','schedule_asset_reviews_status_idx','posts_account_instant_idx','posts_bilibili_account_idx','posts_refresh_requested_idx')`: "11",
 		// Indexes the schema no longer defines are dropped.
 		`SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN('posts_account_handle_idx','posts_published_at_idx')`:                                                   "0",
 		`SELECT COUNT(*) FROM pragma_table_info('videos') WHERE name IN('live_status','live_checked_at')`:                                                                          "2",

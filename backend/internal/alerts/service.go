@@ -2,10 +2,14 @@ package alerts
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"sync"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 	"github.com/yexca/kano-navi/backend/internal/outboundproxy"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
@@ -82,6 +86,7 @@ type Service struct {
 	cancel   context.CancelFunc
 	wg       sync.WaitGroup
 	status   status
+	loop     oplog.Loop
 }
 
 type status struct {
@@ -143,7 +148,7 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if !s.loaded {
 		settings, err := load(ctx, s.store.DB(), s.key)
 		if err != nil {
-			return Settings{}, ErrUnavailable
+			return Settings{}, fault.Wrap(ErrUnavailable, "", err)
 		}
 		s.settings, s.loaded = settings, true
 	}
@@ -194,36 +199,54 @@ func (s *Service) Stop() {
 	}
 }
 
-// Tick runs one pass: evaluate the rules, send due deliveries, ping the
-// heartbeat when due and prune once a day.
+// Tick runs one pass and logs why it failed. A pass that panicked reads as a
+// failed evaluation.
 func (s *Service) Tick(ctx context.Context) {
+	err := s.loop.Run(ctx, "alerts", s.pass)
+	if _, panicked := fault.As[*oplog.Panic](err); panicked {
+		s.mu.Lock()
+		s.status.evaluatedAt, s.status.evaluationFailed = s.now(), true
+		s.mu.Unlock()
+	}
+}
+
+// pass evaluates the rules, sends due deliveries, pings the heartbeat when
+// due and prunes once a day. It returns what the local database refused; a
+// failed delivery is recorded in its history instead.
+func (s *Service) pass(ctx context.Context) error {
 	now := s.now()
 	settings, err := s.Settings(ctx)
 	if err == nil {
 		err = s.evaluateAll(ctx, settings, now)
 	}
 	if ctx.Err() != nil {
-		return
+		return ctx.Err()
 	}
 	s.mu.Lock()
 	s.status.evaluatedAt, s.status.evaluationFailed = now, err != nil
 	pruneDue := now.Sub(s.status.prunedAt) >= pruneInterval
 	s.mu.Unlock()
 	if settings.Rules == nil {
-		return
+		return err
 	}
 	if s.delivering() {
 		// The heartbeat goes first so a slow channel cannot delay it.
 		s.heartbeat(ctx, settings.Heartbeat, false)
-		s.dispatch(ctx, settings)
+		err = errors.Join(err, s.dispatch(ctx, settings))
 	}
 	if pruneDue {
-		if retention, err := s.store.RunRetention(ctx); err == nil && prune(ctx, s.store.DB(), retention, now) == nil {
-			s.mu.Lock()
-			s.status.prunedAt = now
-			s.mu.Unlock()
+		retention, pruneErr := s.store.RunRetention(ctx)
+		if pruneErr == nil {
+			pruneErr = prune(ctx, s.store.DB(), retention, now)
 		}
+		if pruneErr != nil {
+			return errors.Join(err, pruneErr)
+		}
+		s.mu.Lock()
+		s.status.prunedAt = now
+		s.mu.Unlock()
 	}
+	return err
 }
 
 // evaluateAll runs every enabled rule and records the pass. A rule that
@@ -238,7 +261,7 @@ func (s *Service) evaluateAll(ctx context.Context, settings Settings, now time.T
 		}
 		findings, err := s.evaluate(ctx, rule, setting, settings, now)
 		if err != nil {
-			failed = err
+			failed = errors.Join(failed, fmt.Errorf("rule %s: %w", rule.Code, err))
 			continue
 		}
 		outcomes[rule.Code] = outcome{evaluated: true, findings: findings}
@@ -277,18 +300,21 @@ func (s *Service) link(rule string) string {
 // failing stops after maxAttempts, and one still unsent after a day is
 // dropped. A channel that timed out or could not be reached gets no further
 // attempt in the same pass, so one dead receiver cannot stall the loop.
-func (s *Service) dispatch(ctx context.Context, settings Settings) {
+func (s *Service) dispatch(ctx context.Context, settings Settings) error {
 	now := s.now()
 	started := now
 	db := s.store.DB()
 	if _, err := db.ExecContext(ctx, `UPDATE alert_deliveries SET status='dropped',last_error='expired',finished_at=? WHERE status='pending' AND julianday(created_at) < julianday(?)`,
 		formatTime(now), formatTime(now.Add(-deliveryLifetime))); err != nil {
-		return
+		return err
 	}
 	due, err := dueDeliveries(ctx, db, now, dispatchBatch)
 	if err != nil {
-		return
+		return err
 	}
+	// unsettled holds the outcomes that were not stored; such a delivery is
+	// sent again.
+	var unsettled error
 	channels := map[string]Channel{}
 	for _, channel := range settings.Channels {
 		channels[channel.ID] = channel
@@ -296,7 +322,7 @@ func (s *Service) dispatch(ctx context.Context, settings Settings) {
 	stalled := map[string]bool{}
 	for _, item := range due {
 		if ctx.Err() != nil || s.now().Sub(started) >= dispatchBudget {
-			return
+			return unsettled
 		}
 		if stalled[item.ChannelID] {
 			continue
@@ -304,15 +330,15 @@ func (s *Service) dispatch(ctx context.Context, settings Settings) {
 		channel, ok := channels[item.ChannelID]
 		switch {
 		case !ok:
-			_ = settle(ctx, db, item.ID, item.Attempts, "dropped", "channel_removed", now, now)
+			unsettled = errors.Join(unsettled, settle(ctx, db, item.ID, item.Attempts, "dropped", "channel_removed", now, now))
 			continue
 		case !channel.Enabled:
-			_ = settle(ctx, db, item.ID, item.Attempts, "dropped", "channel_off", now, now)
+			unsettled = errors.Join(unsettled, settle(ctx, db, item.ID, item.Attempts, "dropped", "channel_off", now, now))
 			continue
 		}
 		code := s.sender.send(ctx, channel, render(item.Kind, item.Incident, s.link(item.Incident.Rule), s.now()))
 		if ctx.Err() != nil {
-			return
+			return unsettled
 		}
 		if code == codeTimeout || code == codeUnreachable {
 			stalled[item.ChannelID] = true
@@ -321,13 +347,14 @@ func (s *Service) dispatch(ctx context.Context, settings Settings) {
 		attempts := item.Attempts + 1
 		switch {
 		case code == "":
-			_ = settle(ctx, db, item.ID, attempts, "sent", "", at, at)
+			unsettled = errors.Join(unsettled, settle(ctx, db, item.ID, attempts, "sent", "", at, at))
 		case retryable(code) && attempts < maxAttempts:
-			_ = settle(ctx, db, item.ID, attempts, "pending", code, at.Add(backoff[min(attempts, len(backoff))-1]), at)
+			unsettled = errors.Join(unsettled, settle(ctx, db, item.ID, attempts, "pending", code, at.Add(backoff[min(attempts, len(backoff))-1]), at))
 		default:
-			_ = settle(ctx, db, item.ID, attempts, "failed", code, at, at)
+			unsettled = errors.Join(unsettled, settle(ctx, db, item.ID, attempts, "failed", code, at, at))
 		}
 	}
+	return unsettled
 }
 
 // heartbeat pings the monitor when its interval has passed, or at once when
@@ -366,6 +393,8 @@ func (s *Service) TestChannel(ctx context.Context, channel Channel) (string, tim
 	started := s.now()
 	code := s.sender.send(ctx, channel, render(KindTest, nil, s.link(""), started))
 	latency := s.now().Sub(started)
-	_ = recordTest(ctx, s.store.DB(), channel.ID, code, s.now())
+	if err := recordTest(ctx, s.store.DB(), channel.ID, code, s.now()); err != nil {
+		oplog.Failure("alert test not recorded", err)
+	}
 	return code, latency
 }

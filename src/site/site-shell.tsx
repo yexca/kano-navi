@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { ArrowUp, ArrowUpRight, Check, Info } from "lucide-react"
 
 import { useAppSettings } from "@/app-settings"
+import { FallbackImage } from "@/components/fallback-image"
 import { PreferenceControls } from "@/components/preference-controls"
 import { cdnUrl } from "@/lib/cdn"
 import { tokyoClock } from "@/lib/tokyo-time"
@@ -119,7 +120,11 @@ export function SiteHeader({
           href="/"
           aria-label={t(page === "board" ? "header.backToTop" : "history.back")}
         >
-          <img src={avatarUrl || defaultAvatar()} alt="" />
+          <FallbackImage
+            src={avatarUrl}
+            alt=""
+            fallback={<FallbackImage src={defaultAvatar()} alt="" />}
+          />
           <span className="site-brand-copy">
             <strong>{t("site.name")}</strong>
             <small>{t("header.unofficial")}</small>

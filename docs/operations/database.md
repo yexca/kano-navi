@@ -60,18 +60,69 @@ access-controlled.
 
 ## Backup and Recovery
 
-Stop the server and any CLI synchronization before copying the complete data/
-directory. Preserve SQLite and any WAL/SHM sidecars, media, and profile files
-together. Keep the environment-only LLM_SECRETS_KEY in an access-controlled
-secret backup so encrypted provider keys remain usable. Never commit backups.
-Restore into a stopped deployment and verify health and the public snapshot
-before enabling source timers. Avoid simultaneous Windows/Linux access to
-the same SQLite file.
+A complete backup is the data/ directory plus the environment-only
+LLM_SECRETS_KEY, which the sealed provider keys and logins need; keep that key
+in a separate access-controlled secret backup. Never commit backups. Avoid
+simultaneous Windows/Linux access to the same SQLite file.
+
+To copy everything at once, stop the server and any CLI synchronization first,
+then copy data/ with SQLite and any WAL/SHM sidecars, media, and profile files
+together.
+
+### Online Database Backup
+
+`kano-go backup` copies the database alone into one file while the service
+keeps running:
+
+```bash
+docker compose exec kano /app/kano-go backup data/kano-backup.sqlite
+kano-go backup -database data/database/kano.sqlite <output file>   # outside a container
+```
+
+`exec` runs it in the service's own container, so the binary matches the
+database. The copy is one consistent snapshot, needs no WAL/SHM sidecar and is
+readable by its owner only. It is written under a temporary name in the output
+directory, checked (`PRAGMA quick_check` and the core tables) and then
+renamed. The directory must exist, and an existing file is never overwritten.
+A failure removes the partial copy, names its reason and exits 1.
+
+Media and profile files under data/ are not in the copy, as the command's
+output repeats. Copy those directories separately; they can be copied while
+the service runs, after the database backup, so the files its rows name are
+present.
+
+### Backup Before an Upgrade
+
+When a start is about to change the schema of an existing database, it first
+writes the same kind of copy beside it, named
+`kano.sqlite.pre-upgrade-<UTC time>.sqlite`, and `kano-go serve` prints that
+name. `seed`, `sync`, `migrate-llm` and `x-archive` upgrade, and so back up,
+the same way. A new database or a start without a schema change makes none
+([what counts](../architecture/data-model/seeds-and-schema.md#backup-before-an-upgrade)).
+
+The backup has five minutes. If it fails, for example on a full disk, the
+start is refused with the reason and the database stays as it was, so the
+previous image still runs on it. The newest three automatic backups are kept;
+older files with exactly that name are removed, and nothing else is. Copy one
+elsewhere or rename it to keep it longer. It holds no media, so back up data/
+before the first start of a new release all the same.
+
+### Restoring
+
+1. Stop the service.
+2. For a complete backup, put the whole data/ directory back. For a database
+   copy, move `kano.sqlite`, `kano.sqlite-wal` and `kano.sqlite-shm` out of
+   data/database/, then copy the backup there as `kano.sqlite`. A WAL left
+   from the replaced database must not stay beside the restored one.
+3. Start the service with the same LLM_SECRETS_KEY. A pre-upgrade backup runs
+   under the release it was made from; a newer release upgrades it again.
+4. Verify health and the public snapshot before enabling source timers.
+
+### Schema Upgrades and Seeds
 
 Use additive schema upgrades in
 backend/internal/store/sqlite/schema_upgrade.go. Startup upgrades an older
-snapshot in one transaction and never clears it; back up data/ before the
-first start of a new release all the same. Seeding fills missing
+snapshot in one transaction and never clears it. Seeding fills missing
 static IDs; it is not a database restore. The -overwrite option intentionally
 replaces the shipped static records and should only be used for reviewed
 maintenance.

@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/yexca/kano-navi/backend/internal/httpx"
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 	ytsource "github.com/yexca/kano-navi/backend/internal/source/youtube"
 )
 
@@ -43,7 +44,8 @@ func (u *ytdlpUpdates) join(update func(context.Context) error) *ytdlpUpdate {
 	go func() {
 		// The runner's update timeout bounds the update; no request ends it,
 		// so a binary is never left half replaced.
-		run.err = update(context.Background())
+		run.err = oplog.Protect(func() error { return update(context.Background()) })
+		oplog.Failure("yt-dlp update failed", run.err)
 		u.mu.Lock()
 		u.current = nil
 		u.mu.Unlock()

@@ -23,7 +23,7 @@ func runTOTPSecret(args []string, out io.Writer) int {
 	}
 	secret, err := adminauth.GenerateTOTPSecret(nil)
 	if err != nil {
-		return fail("secret could not be generated", 1)
+		return failWith("secret could not be generated", err, 1)
 	}
 	fmt.Fprintf(out, "ADMIN_TOTP_SECRET=%s\n# %s\n", secret, adminauth.TOTPURI(secret))
 	return 0
@@ -42,20 +42,24 @@ func runTOTPReset(args []string, out io.Writer) int {
 	}
 	path, err := filepath.Abs(*database)
 	if err != nil {
-		return fail("database unavailable", 1)
+		return failWith("database unavailable", err, 1)
 	}
-	if info, statErr := os.Stat(path); statErr != nil || !info.Mode().IsRegular() {
-		return fail("database unavailable", 1)
+	info, err := os.Stat(path)
+	if err != nil {
+		return failWith("database unavailable", err, 1)
+	}
+	if !info.Mode().IsRegular() {
+		return fail("database unavailable: not a regular file", 1)
 	}
 	// mode=rw opens the file only if it exists.
 	db, err := sql.Open("sqlite", "file:"+path+"?mode=rw&_pragma=busy_timeout(5000)")
 	if err != nil {
-		return fail("database unavailable", 1)
+		return failWith("database unavailable", err, 1)
 	}
 	defer db.Close()
 	removed, err := totpadmin.Reset(context.Background(), db)
 	if err != nil {
-		return fail("database unavailable", 1)
+		return failWith("database unavailable", err, 1)
 	}
 	if !removed {
 		fmt.Fprintln(out, "No one-time code is bound in the console.")

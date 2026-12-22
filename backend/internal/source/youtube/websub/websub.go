@@ -29,6 +29,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 )
 
 const (
@@ -231,10 +234,14 @@ func (s *Service) Start() {
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
+		var loop oplog.Loop
 		ticker := time.NewTicker(tickInterval)
 		defer ticker.Stop()
 		for {
-			s.Step(ctx)
+			_ = loop.Run(ctx, "youtube websub", func(ctx context.Context) error {
+				s.Step(ctx)
+				return nil
+			})
 			select {
 			case <-ctx.Done():
 				return
@@ -308,7 +315,7 @@ func (s *Service) Step(ctx context.Context) {
 		}
 		s.mu.Unlock()
 		if err != nil {
-			s.logf("youtube websub sync not queued: %s", "trigger_failed")
+			s.logf("youtube websub sync not queued: %s", fault.Describe(err))
 		}
 	}
 }
@@ -325,7 +332,7 @@ func (s *Service) withdraw(ctx context.Context, retire *retirement, now time.Tim
 		return
 	}
 	s.unsubscribedAt = time.Time{}
-	s.logf("youtube websub unsubscribe failed: %s", err.Error())
+	s.logf("youtube websub unsubscribe failed: %s", fault.Describe(err))
 	if retire.attempts >= unsubscribeAttempts {
 		s.retire = nil
 	}
@@ -342,7 +349,7 @@ func (s *Service) renew(ctx context.Context, generation uint64, callback, secret
 		s.requestedAt = time.Time{}
 		s.lastError = err.Error()
 		s.renewAt = now.Add(subscribeRetry)
-		s.logf("youtube websub subscribe failed: %s", err.Error())
+		s.logf("youtube websub subscribe failed: %s", fault.Describe(err))
 		return
 	}
 	// lastError stays until the hub verifies this request. A verification
@@ -353,7 +360,13 @@ func (s *Service) renew(ctx context.Context, generation uint64, callback, secret
 }
 
 // hubError is a fixed code; upstream bodies never leave this package.
-type hubError struct{ code string }
+type hubError struct {
+	code  string
+	cause error
+}
+
+// Cause is the transport error behind the code, for the server log.
+func (e *hubError) Cause() error { return e.cause }
 
 func (e *hubError) Error() string { return e.code }
 
@@ -370,16 +383,16 @@ func (s *Service) request(ctx context.Context, mode, callback, secret string) er
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.hub, strings.NewReader(form.Encode()))
 	if err != nil {
-		return &hubError{"websub_invalid_request"}
+		return &hubError{"websub_invalid_request", err}
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", "kano-navi-go/websub")
 	resp, err := s.client.Do(req)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
-			return &hubError{"websub_hub_timeout"}
+			return &hubError{"websub_hub_timeout", err}
 		}
-		return &hubError{"websub_hub_unavailable"}
+		return &hubError{"websub_hub_unavailable", err}
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHubResponseBytes))
@@ -387,11 +400,11 @@ func (s *Service) request(ctx context.Context, mode, callback, secret string) er
 	case resp.StatusCode == http.StatusAccepted || resp.StatusCode == http.StatusNoContent:
 		return nil
 	case resp.StatusCode >= 300 && resp.StatusCode < 400:
-		return &hubError{"websub_hub_redirect_rejected"}
+		return &hubError{code: "websub_hub_redirect_rejected"}
 	case resp.StatusCode == http.StatusTooManyRequests:
-		return &hubError{"websub_hub_rate_limited"}
+		return &hubError{code: "websub_hub_rate_limited"}
 	default:
-		return &hubError{"websub_hub_http_error"}
+		return &hubError{"websub_hub_http_error", fmt.Errorf("status %d", resp.StatusCode)}
 	}
 }
 

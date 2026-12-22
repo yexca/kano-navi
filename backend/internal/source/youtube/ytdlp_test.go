@@ -2,6 +2,7 @@ package youtube
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 )
@@ -126,6 +127,60 @@ func TestProxyVariablesAreRecognizedInAnyCase(t *testing.T) {
 		if proxyVariable(entry) != want {
 			t.Fatalf("%s: want %v", entry, want)
 		}
+	}
+}
+
+const childProxy = "HTTPS_PROXY=http://ytdlp-child.example.invalid:8080"
+
+// TestYTDLPChildPrintsItsEnvironment is the program the next test starts in
+// place of yt-dlp; in an ordinary run it does nothing.
+func TestYTDLPChildPrintsItsEnvironment(t *testing.T) {
+	if "HTTPS_PROXY="+os.Getenv("HTTPS_PROXY") != childProxy {
+		t.Skip("not started as yt-dlp")
+	}
+	_, _ = os.Stdout.WriteString(strings.Join(os.Environ(), "\n") + "\n")
+}
+
+func TestYTDLPStartsWithoutTheServersSecrets(t *testing.T) {
+	secrets := []string{
+		"ADMIN_PASSWORD", "ADMIN_TOTP_SECRET", "LLM_SECRETS_KEY", "MCP_CONTROL_TOKEN", "X_API_BEARER_TOKEN",
+		"YOUTUBE_API_KEY", "BILIBILI_COOKIE", "BILIBILI_SESSDATA", "BILIBILI_APP_SECRET", "WEB_BOT_AUTH_KEY",
+		"KANO_VARIABLE_ADDED_LATER",
+	}
+	for _, name := range secrets {
+		t.Setenv(name, "synthetic-secret")
+	}
+	t.Setenv("LC_ALL", "C.UTF-8")
+	name, address, _ := strings.Cut(childProxy, "=")
+	for label, test := range map[string]struct {
+		process string
+		route   []string
+	}{
+		"process proxy": {address, nil},
+		"routed proxy":  {"http://process.example.invalid:8080", []string{childProxy}},
+	} {
+		t.Run(label, func(t *testing.T) {
+			t.Setenv(name, test.process)
+			out, stderr, err := NewYTDLP(os.Args[0]).run(context.Background(), ytdlpTimeout, test.route, "-test.run=^TestYTDLPChildPrintsItsEnvironment$")
+			if err != nil {
+				t.Fatalf("err=%v stderr=%s", err, stderr)
+			}
+			got := string(out)
+			for _, want := range []string{childProxy, "LC_ALL=C.UTF-8"} {
+				if !strings.Contains(got, want) {
+					t.Errorf("%s is missing", want)
+				}
+			}
+			if !strings.Contains(strings.ToUpper(got), "\nPATH=") && !strings.HasPrefix(strings.ToUpper(got), "PATH=") {
+				t.Error("PATH is missing")
+			}
+			if strings.Contains(got, "synthetic-secret") {
+				t.Error("a server secret reached yt-dlp")
+			}
+			if test.route != nil && strings.Contains(got, test.process) {
+				t.Error("the process proxy reached a routed run")
+			}
+		})
 	}
 }
 

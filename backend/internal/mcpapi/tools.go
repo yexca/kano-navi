@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
+	"github.com/yexca/kano-navi/backend/internal/httpx"
 	"github.com/yexca/kano-navi/backend/internal/jobs"
 	"github.com/yexca/kano-navi/backend/internal/publicview"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
@@ -279,6 +281,7 @@ func (h *handler) callTool(ctx context.Context, name string, arguments map[strin
 	}
 	value, err := selected.run(h, ctx, arguments)
 	if err != nil {
+		httpx.LogFailure("mcp tool failed: "+name, err)
 		var failure toolFailure
 		if errors.As(err, &failure) {
 			return toolError(string(failure))
@@ -287,6 +290,7 @@ func (h *handler) callTool(ctx context.Context, name string, arguments map[strin
 	}
 	encoded, err := encodeJSON(value)
 	if err != nil {
+		httpx.LogFailure("mcp tool failed: "+name, err)
 		return toolError(string(failureSnapshot))
 	}
 	return toolResult{
@@ -411,7 +415,7 @@ func (h *handler) publicDashboard(ctx context.Context, days int) (map[string]any
 	}
 	dashboard, err := h.store.GetDashboard(ctx, days, h.now())
 	if err != nil || dashboard == nil {
-		return nil, nil, failureSnapshot
+		return nil, nil, fault.Wrap(failureSnapshot, "", err)
 	}
 	projection := publicview.Dashboard(dashboard)
 	events := make([]any, 0, len(dashboard.Events))
@@ -520,7 +524,7 @@ func (h *handler) scheduleList(ctx context.Context, arguments map[string]any) (a
 		Public:     true,
 	})
 	if err != nil {
-		return nil, failureSnapshot
+		return nil, fault.Wrap(failureSnapshot, "", err)
 	}
 	// The views come from the board's own inputs: the event's source and the
 	// trusted broadcast state of its linked video or room.
@@ -530,7 +534,7 @@ func (h *handler) scheduleList(ctx context.Context, arguments map[string]any) (a
 	}
 	views, err := h.store.PublicEventViews(ctx, ids, h.now())
 	if err != nil {
-		return nil, failureSnapshot
+		return nil, fault.Wrap(failureSnapshot, "", err)
 	}
 	items := make([]publicEvent, 0, len(page.Items))
 	for _, event := range page.Items {
@@ -575,11 +579,11 @@ func (h *handler) healthRead(ctx context.Context, _ map[string]any) (any, error)
 	}
 	revision, err := h.store.GetDashboardRevision(ctx)
 	if err != nil {
-		return nil, failureSnapshot
+		return nil, fault.Wrap(failureSnapshot, "", err)
 	}
 	run, err := h.store.GetLatestSync(ctx)
 	if err != nil {
-		return nil, failureSnapshot
+		return nil, fault.Wrap(failureSnapshot, "", err)
 	}
 	health := publicview.Health(h.now(), run)
 	return healthResult{OK: health.OK, Service: health.Service, Now: health.Now, Revision: revision, LastSync: health.LastSync}, nil
@@ -681,7 +685,7 @@ func (h *handler) storedRun(ctx context.Context, idOrJobID string) (*publicJob, 
 		return nil, nil
 	}
 	if err != nil {
-		return nil, failureJobStatus
+		return nil, fault.Wrap(failureJobStatus, "", err)
 	}
 	var finished *string
 	if finishedAt.Valid {
@@ -696,7 +700,7 @@ func (h *handler) syncStatus(ctx context.Context, arguments map[string]any) (any
 		if h.jobs != nil {
 			job, err := h.jobs.Get(ctx, jobID)
 			if err != nil {
-				return nil, failureJobStatus
+				return nil, fault.Wrap(failureJobStatus, "", err)
 			}
 			if job != nil {
 				projected := publicManagedJob(*job)
@@ -714,7 +718,7 @@ func (h *handler) syncStatus(ctx context.Context, arguments map[string]any) (any
 	if h.jobs != nil {
 		listed, err := h.jobs.List(ctx, limit)
 		if err != nil {
-			return nil, failureJobStatus
+			return nil, fault.Wrap(failureJobStatus, "", err)
 		}
 		if len(listed) > 0 {
 			projected := make([]publicJob, 0, len(listed))
@@ -729,7 +733,7 @@ func (h *handler) syncStatus(ctx context.Context, arguments map[string]any) (any
 	}
 	runs, err := h.store.ListAdminRunsPage(ctx, 1, limit, "", "")
 	if err != nil {
-		return nil, failureJobStatus
+		return nil, fault.Wrap(failureJobStatus, "", err)
 	}
 	projected := make([]publicJob, 0, len(runs.Runs))
 	for _, run := range runs.Runs {
@@ -747,11 +751,11 @@ func (h *handler) dashboardRequestReload(ctx context.Context, _ map[string]any) 
 		return nil, failureReload
 	}
 	if err := h.store.BumpDashboardRevision(ctx); err != nil {
-		return nil, failureReload
+		return nil, fault.Wrap(failureReload, "", err)
 	}
 	revision, err := h.store.GetDashboardRevision(ctx)
 	if err != nil {
-		return nil, failureReload
+		return nil, fault.Wrap(failureReload, "", err)
 	}
 	return reloadResult{Revision: revision}, nil
 }
@@ -791,7 +795,7 @@ func (h *handler) startJob(ctx context.Context, kind string) (any, error) {
 	// The job outlives this request; only the reservation belongs to it.
 	started, err := h.jobs.Start(context.WithoutCancel(ctx), kind, "mcp", jobs.Options{})
 	if err != nil {
-		return nil, failureJobStart
+		return nil, fault.Wrap(failureJobStart, "", err)
 	}
 	result := startResult{Accepted: started.Accepted, Reason: started.Reason}
 	if job := started.Job; job != nil {

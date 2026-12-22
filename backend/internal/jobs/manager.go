@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/source/history"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 	"github.com/yexca/kano-navi/backend/internal/workflow"
@@ -137,7 +138,7 @@ func (m *QueueManager) Start(ctx context.Context, kind, triggeredBy string, opti
 	// The run is already queued, so a missing label only changes how its
 	// history reads; the operator still gets the accepted job.
 	if labelErr := m.Store.LabelSyncRun(ctx, run.ID, source, triggeredBy); labelErr != nil {
-		m.logf("run %s history label not saved: %v", run.ID, labelErr)
+		m.logf("run %s history label not saved: %s", run.ID, fault.Describe(labelErr))
 	}
 	job, err := m.Get(ctx, run.ID)
 	if err != nil {
@@ -201,18 +202,20 @@ func (m *QueueManager) sourceChain(ctx context.Context, steps []string, windows 
 	return out, nil
 }
 
+// Get reads a job, nil when it is unknown. Like every read here it uses the
+// store's reader: the console polls the queue while a run writes.
 func (m *QueueManager) Get(ctx context.Context, id string) (*Job, error) {
 	if m == nil || m.Store == nil {
 		return nil, sqlite.ErrWorkflowUnavailable
 	}
-	run, err := m.Store.GetWorkflowRun(ctx, id)
+	run, err := m.Store.Reader().GetWorkflowRun(ctx, id)
 	if errors.Is(err, sqlite.ErrWorkflowNotFound) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	history, err := m.Store.SyncRunForJob(ctx, run.ID)
+	history, err := m.Store.Reader().SyncRunForJob(ctx, run.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +232,7 @@ func (m *QueueManager) List(ctx context.Context, limit int) ([]Job, error) {
 	if limit > 100 {
 		limit = 100
 	}
-	page, err := m.Store.ListWorkflowRuns(ctx, 1, limit, "", "")
+	page, err := m.Store.Reader().ListWorkflowRuns(ctx, 1, limit, "", "")
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +244,7 @@ func (m *QueueManager) Page(ctx context.Context, page, pageSize int) ([]Job, int
 	if m == nil || m.Store == nil {
 		return nil, 0, sqlite.ErrWorkflowUnavailable
 	}
-	listed, err := m.Store.ListWorkflowRuns(ctx, page, pageSize, "", "")
+	listed, err := m.Store.Reader().ListWorkflowRuns(ctx, page, pageSize, "", "")
 	if err != nil {
 		return nil, 0, err
 	}
@@ -259,11 +262,11 @@ func (m *QueueManager) jobs(ctx context.Context, headers []sqlite.WorkflowRun) (
 	for i, header := range headers {
 		ids[i] = header.ID
 	}
-	runs, err := m.Store.WorkflowRunSummaries(ctx, ids)
+	runs, err := m.Store.Reader().WorkflowRunSummaries(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	histories, err := m.Store.SyncRunsForJobs(ctx, ids)
+	histories, err := m.Store.Reader().SyncRunsForJobs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +313,7 @@ func (m *QueueManager) Active(ctx context.Context) (*Job, error) {
 	// to running, so reading queued first cannot miss a run claimed between
 	// the two reads.
 	for _, status := range []string{"queued", "running"} {
-		page, err := m.Store.ListWorkflowRuns(ctx, 1, 1, status, "")
+		page, err := m.Store.Reader().ListWorkflowRuns(ctx, 1, 1, status, "")
 		if err != nil {
 			return nil, err
 		}

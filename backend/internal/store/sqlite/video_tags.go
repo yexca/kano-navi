@@ -2,8 +2,9 @@ package sqlite
 
 import (
 	"context"
-	"fmt"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // VideoTags are the content tags a video may carry: what it is about, apart
@@ -130,18 +131,18 @@ func (s *Store) RecordVideoTag(ctx context.Context, id string, tag *string, now 
 		WHERE id=? AND manual_tag IS NULL AND tag IS NULL AND COALESCE(tag_source,'')=''`,
 		value, TagSourceTitle, stamp, id)
 	if err != nil {
-		return false, fmt.Errorf("%w: video tag", ErrUnavailable)
+		return false, fault.Wrap(ErrUnavailable, "video tag", err)
 	}
 	if changed, _ := result.RowsAffected(); changed == 0 {
 		return false, nil
 	}
 	if value != nil {
 		if err = bumpRevision(ctx, tx, stamp); err != nil {
-			return false, fmt.Errorf("%w: revision", ErrUnavailable)
+			return false, fault.Wrap(ErrUnavailable, "revision", err)
 		}
 	}
 	if err = tx.Commit(); err != nil {
-		return false, fmt.Errorf("%w: commit", ErrUnavailable)
+		return false, fault.Wrap(ErrUnavailable, "commit", err)
 	}
 	return true, nil
 }
@@ -156,7 +157,7 @@ func (s *Store) RecordVideoTagFailure(ctx context.Context, id string, now time.T
 	if _, err := s.db.ExecContext(ctx, `UPDATE videos SET tag_attempted_at=?
 		WHERE id=? AND manual_tag IS NULL AND tag IS NULL AND COALESCE(tag_source,'')=''`,
 		ISOTime(now), id); err != nil {
-		return fmt.Errorf("%w: video tag", ErrUnavailable)
+		return fault.Wrap(ErrUnavailable, "video tag", err)
 	}
 	return nil
 }

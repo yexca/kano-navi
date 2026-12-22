@@ -97,10 +97,11 @@ export const scriptJobs: Record<string, Job[]> = {
 
 const documentation =
   /^(docs\/|[^/]+\.md$|backend\/README\.md$|(backend|src|scripts)\/AGENTS\.md$|\.claude\/skills\/|\.github\/SECURITY\.md$|\.github\/ISSUE_TEMPLATE\/)/
-// Read by Style alone: formatting, the scanner, the deployment examples
-// that no validation job starts, and the shared agent permissions.
+// Read by Style alone: formatting, the frontend lint rules, the scanner, the
+// deployment examples that no validation job starts, and the shared agent
+// permissions.
 const styleOnly =
-  /^(\.env\.example|\.gitignore|docker-compose(\.dev)?\.yml|\.claude\/settings\.json)$/
+  /^(\.env\.example|\.gitignore|\.oxlintrc\.json|docker-compose(\.dev)?\.yml|\.claude\/settings\.json)$/
 const frontendConfig = /^(index\.html|tsconfig\.json|vite\.config\.ts)$/
 
 // The jobs a changed path selects, or null when it selects every validation

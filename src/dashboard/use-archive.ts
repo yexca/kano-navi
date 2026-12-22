@@ -318,6 +318,7 @@ export function useArchive<T>(
       return
     }
     void load()
+    // oxlint-disable-next-line react/exhaustive-deps -- a new revision is a new refreshTarget.
   }, [refreshTarget, state.isLoading, load, scope])
 
   const reload = useCallback(() => load(), [load])

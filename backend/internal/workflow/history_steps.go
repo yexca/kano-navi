@@ -173,7 +173,7 @@ func (h *HistorySource) FetchX(ctx context.Context, window history.Window) (Atte
 		if window.Mode == history.ModeBefore {
 			oldest, lookupErr := h.Store.OldestSourceTimestamp(ctx, history.SourceX, handle)
 			if lookupErr != nil {
-				return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+				return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(lookupErr)
 			}
 			if oldest == nil {
 				message := "no stored records for this account; select a date range first"
@@ -201,8 +201,8 @@ func (h *HistorySource) FetchX(ctx context.Context, window history.Window) (Atte
 		// A manual fetch ignores the timed chain's gate and cap, but the posts
 		// it reads count toward the day's X API usage.
 		total.PostsRead += result.PostsRead
-		if h.Store.AddXAPIUsage(ctx, japantime.Date(time.Now()), result.PostsRead) != nil {
-			return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+		if err := h.Store.AddXAPIUsage(ctx, japantime.Date(time.Now()), result.PostsRead); err != nil {
+			return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(err)
 		}
 		if fetchErr != nil {
 			total.HasMore = true
@@ -262,7 +262,7 @@ func (h *HistorySource) fetchOrder(ctx context.Context, window history.Window) (
 	rotationID := "window-" + window.Mode
 	rotation, err := h.Store.SyncState(ctx, "x-budget", rotationID)
 	if err != nil {
-		return nil, NewStepError("schema_failure", ErrSchema)
+		return nil, NewStepError("schema_failure", ErrSchema).Because(err)
 	}
 	next := 0
 	last, _ := rotation.Metadata["lastAccount"].(string)
@@ -272,8 +272,8 @@ func (h *HistorySource) fetchOrder(ctx context.Context, window history.Window) (
 		}
 	}
 	ordered := append(append([]string{}, h.Handles[next:]...), h.Handles[:next]...)
-	if h.Store.WriteSyncMetadata(ctx, "x-budget", rotationID, map[string]any{"lastAccount": ordered[0]}) != nil {
-		return nil, NewStepError("schema_failure", ErrSchema)
+	if err := h.Store.WriteSyncMetadata(ctx, "x-budget", rotationID, map[string]any{"lastAccount": ordered[0]}); err != nil {
+		return nil, NewStepError("schema_failure", ErrSchema).Because(err)
 	}
 	return ordered, nil
 }
@@ -305,7 +305,7 @@ func (h *HistorySource) FetchYoutube(ctx context.Context, window history.Window)
 		result.APIRequests += read.APIRequests
 		errs = append(errs, read.Errors...)
 		if _, err = h.Store.WriteYoutubeMembers(ctx, read.IDs); err != nil {
-			return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+			return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(err)
 		}
 		out["members"], out["membersFrom"] = len(read.IDs), read.From
 	}

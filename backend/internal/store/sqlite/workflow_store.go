@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 type workflowScanner interface{ Scan(...any) error }
@@ -49,27 +51,27 @@ func (s *Store) ListWorkflowRuns(ctx context.Context, page, size int, status, wo
 	}
 	w := strings.Join(where, " AND ")
 	var total int
-	if s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM workflow_runs WHERE "+w, args...).Scan(&total) != nil {
-		return WorkflowRunPage{}, ErrWorkflowStorage
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM workflow_runs WHERE "+w, args...).Scan(&total); err != nil {
+		return WorkflowRunPage{}, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	page = safePage(page, pageCount(total, size))
 	rows, e := s.db.QueryContext(ctx, "SELECT "+runColumns+" FROM workflow_runs WHERE "+w+" ORDER BY julianday(created_at) DESC,id DESC LIMIT ? OFFSET ?", append(args, size, (page-1)*size)...)
 	if e != nil {
-		return WorkflowRunPage{}, ErrWorkflowStorage
+		return WorkflowRunPage{}, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	out := []WorkflowRun{}
 	for rows.Next() {
 		x, e := scanRun(rows)
 		if e != nil {
 			rows.Close()
-			return WorkflowRunPage{}, ErrWorkflowStorage
+			return WorkflowRunPage{}, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 		out = append(out, x)
 	}
 	e = rows.Err()
 	rows.Close()
 	if e != nil {
-		return WorkflowRunPage{}, ErrWorkflowStorage
+		return WorkflowRunPage{}, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	// Lists contain headers; details contain bounded steps and attempts.
 	return WorkflowRunPage{out, page, size, total, pageCount(total, size), page < pageCount(total, size)}, nil
@@ -94,20 +96,36 @@ func (s *Store) runConfigColumns() string {
 	return strings.Join(columns, ",")
 }
 
+// decodeRunColumn reads one frozen JSON column of a run. The decoder's error
+// names a type or an offset, never the stored value.
+func decodeRunColumn(name string, stored sql.NullString, into any) error {
+	if !stored.Valid {
+		return fault.Wrap(ErrWorkflowStorage, name+" is missing", nil)
+	}
+	if err := json.Unmarshal([]byte(stored.String), into); err != nil {
+		return fault.Wrap(ErrWorkflowStorage, name+" is unreadable", err)
+	}
+	return nil
+}
+
 // decodeRunConfig fills what runConfigColumns read.
 func (s *Store) decodeRunConfig(x *WorkflowRun, lookback, windows, sync, chain sql.NullString) error {
-	if s.workflowVersion >= 2 && (!lookback.Valid || json.Unmarshal([]byte(lookback.String), &x.SourceLookbackDays) != nil) {
-		return ErrWorkflowStorage
+	if s.workflowVersion >= 2 {
+		if err := decodeRunColumn("source_lookback_json", lookback, &x.SourceLookbackDays); err != nil {
+			return err
+		}
 	}
-	if s.workflowVersion >= 3 && windows.Valid && windows.String != "" && json.Unmarshal([]byte(windows.String), &x.FetchWindows) != nil {
-		return ErrWorkflowStorage
+	if s.workflowVersion >= 3 && windows.String != "" {
+		if err := decodeRunColumn("fetch_windows_json", windows, &x.FetchWindows); err != nil {
+			return err
+		}
 	}
 	if s.sourceSync {
 		// A run keeps only what its definition froze; ad hoc runs and runs
 		// made before the column carry none and use each step's defaults.
 		var stored map[string]SourceSync
-		if !sync.Valid || json.Unmarshal([]byte(sync.String), &stored) != nil {
-			return ErrWorkflowStorage
+		if err := decodeRunColumn("source_sync_json", sync, &stored); err != nil {
+			return err
 		}
 		for source, setting := range stored {
 			if setting.Valid() {
@@ -122,8 +140,8 @@ func (s *Store) decodeRunConfig(x *WorkflowRun, lookback, windows, sync, chain s
 		// Like the sync, a run keeps only the chains it froze; a run without
 		// one reads through the source's default chain.
 		var stored map[string]SourceChain
-		if !chain.Valid || json.Unmarshal([]byte(chain.String), &stored) != nil {
-			return ErrWorkflowStorage
+		if err := decodeRunColumn("source_chain_json", chain, &stored); err != nil {
+			return err
 		}
 		for source, setting := range stored {
 			setting = upgradeSourceChain(source, setting)
@@ -171,7 +189,7 @@ func (s *Store) LatestWorkflowFinish(ctx context.Context) (string, error) {
 	}
 	var finished sql.NullString
 	if err := s.db.QueryRowContext(ctx, `SELECT MAX(finished_at) FROM workflow_runs`).Scan(&finished); err != nil {
-		return "", ErrWorkflowStorage
+		return "", fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return finished.String, nil
 }
@@ -186,35 +204,35 @@ func (s *Store) GetWorkflowRun(ctx context.Context, id string) (*WorkflowRun, er
 		return nil, ErrWorkflowNotFound
 	}
 	if e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	if e = s.decodeRunConfig(&x, lookback, windows, sync, chain); e != nil {
 		return nil, e
 	}
 	rows, e := s.db.QueryContext(ctx, `SELECT `+s.stepColumns()+` FROM workflow_run_steps WHERE run_id=? ORDER BY step_order LIMIT ?`, id, maxRunSteps)
 	if e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	x.Steps = []WorkflowStep{}
 	for rows.Next() {
 		st, e := scanStep(rows)
 		if e != nil {
 			rows.Close()
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 		x.Steps = append(x.Steps, st)
 	}
 	e = rows.Err()
 	rows.Close()
 	if e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	for i := range x.Steps {
 		st := &x.Steps[i]
 		st.Attempts = []WorkflowAttempt{}
 		rows, e = s.db.QueryContext(ctx, `SELECT attempt_number,status,error_code,retryable,started_at,finished_at,duration_ms FROM workflow_step_attempts WHERE step_id=? ORDER BY attempt_number DESC LIMIT 100`, st.ID)
 		if e != nil {
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 		for rows.Next() {
 			var a WorkflowAttempt
@@ -223,7 +241,7 @@ func (s *Store) GetWorkflowRun(ctx context.Context, id string) (*WorkflowRun, er
 			e = rows.Scan(&a.AttemptNumber, &a.Status, &ec, &a.Retryable, &a.StartedAt, &fa, &duration)
 			if e != nil {
 				rows.Close()
-				return nil, ErrWorkflowStorage
+				return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 			}
 			a.Status = workflowStatus(a.Status, true)
 			a.ErrorCode = workflowCode(ec)
@@ -234,7 +252,7 @@ func (s *Store) GetWorkflowRun(ctx context.Context, id string) (*WorkflowRun, er
 		e = rows.Err()
 		rows.Close()
 		if e != nil {
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 		for left, right := 0, len(st.Attempts)-1; left < right; left, right = left+1, right-1 {
 			st.Attempts[left], st.Attempts[right] = st.Attempts[right], st.Attempts[left]
@@ -261,7 +279,7 @@ func (s *Store) WorkflowRunSummaries(ctx context.Context, ids []string) (map[str
 	in := placeholders(len(ids))
 	rows, e := s.db.QueryContext(ctx, "SELECT "+runColumns+","+s.runConfigColumns()+" FROM workflow_runs WHERE id IN ("+in+")", args...)
 	if e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	for rows.Next() {
 		var lookback, windows, sync, chain sql.NullString
@@ -271,7 +289,7 @@ func (s *Store) WorkflowRunSummaries(ctx context.Context, ids []string) (map[str
 		}
 		if e != nil {
 			rows.Close()
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 		x.Steps = []WorkflowStep{}
 		out[x.ID] = &x
@@ -279,18 +297,18 @@ func (s *Store) WorkflowRunSummaries(ctx context.Context, ids []string) (map[str
 	e = rows.Err()
 	rows.Close()
 	if e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	rows, e = s.db.QueryContext(ctx, "SELECT "+s.stepColumns()+",run_id FROM workflow_run_steps WHERE run_id IN ("+in+") ORDER BY run_id,step_order", args...)
 	if e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	for rows.Next() {
 		var runID string
 		st, e := scanStep(rows, &runID)
 		if e != nil {
 			rows.Close()
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 		}
 		if x := out[runID]; x != nil && len(x.Steps) < maxRunSteps {
 			x.Steps = append(x.Steps, st)
@@ -299,7 +317,7 @@ func (s *Store) WorkflowRunSummaries(ctx context.Context, ids []string) (map[str
 	e = rows.Err()
 	rows.Close()
 	if e != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", e)
 	}
 	return out, nil
 }

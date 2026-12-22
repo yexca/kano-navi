@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/httpx"
 	"github.com/yexca/kano-navi/backend/internal/mediavariant"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
@@ -153,10 +154,11 @@ func requestedWidth(r *http.Request) (int, bool, bool) {
 func (h *Handler) writeMediaError(w http.ResponseWriter, err error, profile, head bool) {
 	if errors.Is(err, sqlite.ErrUnavailable) || errors.Is(err, sqlite.ErrSchema) {
 		if head {
+			httpx.LogFailure("request failed: database_unavailable", err)
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.WriteHeader(http.StatusServiceUnavailable)
 		} else {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database_unavailable"}, "")
+			writeUnavailable(w, err, "")
 		}
 		return
 	}

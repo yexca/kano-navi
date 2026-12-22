@@ -40,6 +40,11 @@
   box-shadow: var(--shadow-sm);
 }
 
+/* Without even the site's own portrait, the frame stays. */
+span.profile-avatar {
+  background: var(--sunken);
+}
+
 .profile-name {
   display: grid;
   margin: 0;

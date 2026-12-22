@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/japantime"
 	"github.com/yexca/kano-navi/backend/internal/jsvalue"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
@@ -95,7 +96,7 @@ func (t *Translator) Run(ctx context.Context) (Result, error) {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return Result{Status: "failed", Counts: counts}, ctxErr
 		}
-		return Result{Status: "failed", Counts: counts}, ErrStore
+		return Result{Status: "failed", Counts: counts}, fault.Wrap(ErrStore, "", formErr)
 	}
 	counts, err := t.translatePending(ctx)
 	if counts == nil {
@@ -105,7 +106,7 @@ func (t *Translator) Run(ctx context.Context) (Result, error) {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return Result{Status: "failed", Counts: counts}, ctxErr
 		}
-		return Result{Status: "failed", Counts: counts}, ErrStore
+		return Result{Status: "failed", Counts: counts}, fault.Wrap(ErrStore, "", err)
 	}
 	// The same queue labels the calendar entries whose title carries no other
 	// evidence, so a YouTube-only announcement still reaches readers with a
@@ -122,7 +123,7 @@ func (t *Translator) Run(ctx context.Context) (Result, error) {
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return Result{Status: "failed", Counts: counts}, ctxErr
 			}
-			return Result{Status: "failed", Counts: counts}, ErrStore
+			return Result{Status: "failed", Counts: counts}, fault.Wrap(ErrStore, "", tagErr)
 		}
 	}
 	return Result{Status: scanStatus(counts), Counts: counts}, nil
@@ -680,18 +681,18 @@ func (t *Translator) PreviewQueue(ctx context.Context) (TranslationPreview, erro
 	out := TranslationPreview{GeneratedAt: sqlite.ISOTime(e.now()), Candidates: []TranslationPending{}}
 	providers, reason, err := e.routeProviders(ctx, routeTranslate, "text")
 	if err != nil {
-		return out, ErrStore
+		return out, fault.Wrap(ErrStore, "", err)
 	}
 	out.Disabled, out.Reason = len(providers) == 0, reason
 	settings, err := e.store.SyncSettings(ctx)
 	if err != nil {
-		return out, ErrStore
+		return out, fault.Wrap(ErrStore, "", err)
 	}
 	out.Limit, out.LookbackDays = settings.TranslationScanLimit, settings.TranslationLookbackDays
 	since := e.now().Add(-time.Duration(out.LookbackDays) * 24 * time.Hour)
 	candidates, err := e.store.ListTranslationCandidates(ctx, since, out.Limit*2)
 	if err != nil {
-		return out, ErrStore
+		return out, fault.Wrap(ErrStore, "", err)
 	}
 	for _, item := range candidates {
 		out.Candidates = append(out.Candidates, TranslationPending{

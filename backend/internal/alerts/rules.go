@@ -192,6 +192,12 @@ func (s *Service) failedStreaks(ctx context.Context, threshold int, now time.Tim
 		}
 		enabled[sqlite.SourceScheduleWorkflow(source)] = true
 	}
+	// Close does not report a read that ended early, which would leave the
+	// remaining schedules out as if they were off.
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
 	if err = rows.Close(); err != nil {
 		return nil, err
 	}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/secretstore"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
@@ -52,8 +53,8 @@ func load(ctx context.Context, db queryer, key string) (Config, error) {
 		return Config{}, err
 	}
 	var stored storedConfig
-	if json.Unmarshal([]byte(raw), &stored) != nil {
-		return Config{}, ErrUnavailable
+	if err = json.Unmarshal([]byte(raw), &stored); err != nil {
+		return Config{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	config := Config{Routes: stored.Routes, DirectFallback: stored.DirectFallback, Proxies: make([]Proxy, 0, len(stored.Proxies))}
 	for _, item := range stored.Proxies {
@@ -66,7 +67,7 @@ func load(ctx context.Context, db queryer, key string) (Config, error) {
 	}
 	normalized, err := Normalize(config)
 	if err != nil {
-		return Config{}, ErrUnavailable
+		return Config{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return normalized, nil
 }

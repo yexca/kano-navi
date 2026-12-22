@@ -36,7 +36,7 @@ func (a *api) listEvents(w http.ResponseWriter, r *http.Request) {
 		Today:          japantime.Date(a.Now()),
 	})
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, page)
@@ -50,7 +50,7 @@ func (a *api) eventEvidence(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, sql.ErrNoRows):
 		httpx.WriteCode(w, http.StatusNotFound, "event_not_found")
 	case err != nil:
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 	default:
 		httpx.WriteJSON(w, http.StatusOK, evidence)
 	}
@@ -71,7 +71,7 @@ func (a *api) listPosts(w http.ResponseWriter, r *http.Request) {
 		Visibility:  query(r, "visibility"),
 	})
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, page)
@@ -92,7 +92,7 @@ func (a *api) listVideos(w http.ResponseWriter, r *http.Request) {
 		Now:         a.Now(),
 	})
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, page)

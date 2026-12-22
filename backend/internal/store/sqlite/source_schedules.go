@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // SourceSchedule is the timer of one source. When it is due the
@@ -123,8 +125,8 @@ func defaultSourceSchedule(source string, floor int) SourceSchedule {
 // not been upgraded lacks.
 func (s *Store) hasSourceSchedules(ctx context.Context) (bool, error) {
 	var n int
-	if s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='source_schedules'`).Scan(&n) != nil {
-		return false, ErrWorkflowStorage
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='source_schedules'`).Scan(&n); err != nil {
+		return false, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return n == 1, nil
 }
@@ -152,15 +154,15 @@ func (s *Store) SourceSchedules(ctx context.Context, floor int) ([]SourceSchedul
 		}
 		rows, err := s.db.QueryContext(ctx, `SELECT source,enabled,interval_minutes,sync_json,`+chainColumn+`,next_run_at,updated_at FROM source_schedules`)
 		if err != nil {
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", err)
 		}
 		for rows.Next() {
 			var source, sync, chain, updated string
 			var enabled, interval int
 			var next sql.NullString
-			if rows.Scan(&source, &enabled, &interval, &sync, &chain, &next, &updated) != nil {
+			if err := rows.Scan(&source, &enabled, &interval, &sync, &chain, &next, &updated); err != nil {
 				rows.Close()
-				return nil, ErrWorkflowStorage
+				return nil, fault.Wrap(ErrWorkflowStorage, "", err)
 			}
 			index := slices.Index(ScheduleSources, source)
 			if index < 0 {
@@ -183,7 +185,7 @@ func (s *Store) SourceSchedules(ctx context.Context, floor int) ([]SourceSchedul
 		err = rows.Err()
 		rows.Close()
 		if err != nil {
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", err)
 		}
 	}
 	if s.WorkflowAvailable() {
@@ -194,7 +196,7 @@ func (s *Store) SourceSchedules(ctx context.Context, floor int) ([]SourceSchedul
 				continue
 			}
 			if err != nil {
-				return nil, ErrWorkflowStorage
+				return nil, fault.Wrap(ErrWorkflowStorage, "", err)
 			}
 			run.Status = workflowStatus(run.Status, false)
 			out[i].LastRun = &run
@@ -245,8 +247,8 @@ func (s *Store) SaveSourceSchedule(ctx context.Context, input SourceSchedule, fl
 	if err = upsertSourceSchedule(ctx, tx, input, next, now); err != nil {
 		return SourceSchedule{}, err
 	}
-	if tx.Commit() != nil {
-		return SourceSchedule{}, ErrWorkflowStorage
+	if err := tx.Commit(); err != nil {
+		return SourceSchedule{}, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return s.SourceScheduleFor(ctx, input.Source, floor)
 }
@@ -275,7 +277,7 @@ func upsertSourceSchedule(ctx context.Context, tx *sql.Tx, schedule SourceSchedu
 	if _, err := tx.ExecContext(ctx, `INSERT INTO source_schedules(source,enabled,interval_minutes,sync_json,chain_json,next_run_at,updated_at) VALUES(?,?,?,?,?,?,?)
  ON CONFLICT(source) DO UPDATE SET enabled=excluded.enabled,interval_minutes=excluded.interval_minutes,sync_json=excluded.sync_json,chain_json=excluded.chain_json,next_run_at=excluded.next_run_at,updated_at=excluded.updated_at`,
 		schedule.Source, schedule.Enabled, schedule.IntervalMinutes, sync, chain, planned, workflowTime(now)); err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return nil
 }
@@ -291,21 +293,21 @@ func (s *Store) DueSourceSchedule(ctx context.Context, now time.Time, skip map[s
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT source FROM source_schedules WHERE enabled=1 AND next_run_at IS NOT NULL AND julianday(next_run_at)<=julianday(?) ORDER BY julianday(next_run_at),source`, workflowTime(now))
 	if err != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	due := []string{}
 	for rows.Next() {
 		var source string
-		if rows.Scan(&source) != nil {
+		if err := rows.Scan(&source); err != nil {
 			rows.Close()
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", err)
 		}
 		due = append(due, source)
 	}
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	for _, source := range due {
 		if skip[source] || !slices.Contains(ScheduleSources, source) {
@@ -340,14 +342,14 @@ func (s *Store) StartSourceScheduleNow(ctx context.Context, source string, now t
 		return SourceSchedule{}, ErrWorkflowValidation
 	}
 	if err != nil {
-		return SourceSchedule{}, ErrWorkflowStorage
+		return SourceSchedule{}, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	stamp := workflowTime(now)
 	if _, err = tx.ExecContext(ctx, `UPDATE source_schedules SET next_run_at=? WHERE source=? AND (next_run_at IS NULL OR julianday(next_run_at)>julianday(?))`, stamp, source, stamp); err != nil {
 		return SourceSchedule{}, workflowSQLError(err)
 	}
-	if tx.Commit() != nil {
-		return SourceSchedule{}, ErrWorkflowStorage
+	if err := tx.Commit(); err != nil {
+		return SourceSchedule{}, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return s.SourceScheduleFor(ctx, source, floor)
 }
@@ -436,14 +438,14 @@ func (s *Store) planSourceSchedule(ctx context.Context, tx *sql.Tx, source strin
 		return nil
 	}
 	if err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	var next any
 	if enabled != 0 {
 		next = workflowTime(now.Add(s.plannedInterval(source, interval)))
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE source_schedules SET next_run_at=? WHERE source=?`, next, source); err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return nil
 }
@@ -460,10 +462,10 @@ func (s *Store) PrepareSourceSchedules(ctx context.Context, floor int, now time.
 	defer tx.Rollback()
 	low, _ := SourceScheduleBounds("bilibili", floor)
 	if _, err = tx.ExecContext(ctx, `UPDATE source_schedules SET interval_minutes=?,updated_at=? WHERE source IN ('bilibili',?) AND interval_minutes<?`, low, workflowTime(now), BilibiliDynamicsSource, low); err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
-	if tx.Commit() != nil {
-		return ErrWorkflowStorage
+	if err := tx.Commit(); err != nil {
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return nil
 }

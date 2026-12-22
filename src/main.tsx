@@ -15,6 +15,7 @@ import {
 } from "@/app-settings"
 import type { PageMessages } from "@/i18n"
 import { VisitorRegionToast } from "@/components/visitor-region-toast"
+import { focusPage, fragmentTarget } from "@/lib/page-focus"
 import { historyMove, inPlaceUrl, pagePath } from "@/lib/page-path"
 import "./index.css"
 
@@ -216,7 +217,8 @@ function settleScroll(top: number) {
 /**
  * Moving between public pages keeps this document: the next page's code
  * loads while the current page stays on screen, then the two cross-fade.
- * Each history entry remembers its own scroll position.
+ * Each history entry remembers its own scroll position. Focus follows to
+ * the page opened.
  */
 function usePageNavigation() {
   const [path, setPath] = useState(() => pagePath(window.location.pathname))
@@ -278,16 +280,14 @@ function usePageNavigation() {
       shownPath = next
       const commit = () => {
         flushSync(() => setPath(next))
-        const target =
-          top === null && url.hash
-            ? document.getElementById(decodeURIComponent(url.hash.slice(1)))
-            : null
+        const target = top === null ? fragmentTarget(url.hash) : null
         if (target) target.scrollIntoView({ behavior: "instant" })
         else
           window.scrollTo({
             top: top ?? 0,
             behavior: samePage ? "smooth" : "instant",
           })
+        if (!samePage) focusPage(url.hash)
       }
       if (samePage || !document.startViewTransition || reducedMotion?.matches) {
         commit()

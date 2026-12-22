@@ -13,6 +13,7 @@ import (
 
 	"github.com/yexca/kano-navi/backend/internal/cdn"
 	"github.com/yexca/kano-navi/backend/internal/config"
+	"github.com/yexca/kano-navi/backend/internal/httpx"
 	"github.com/yexca/kano-navi/backend/internal/publicview"
 	"github.com/yexca/kano-navi/backend/internal/source/youtube/websub"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
@@ -114,10 +115,18 @@ func (h *Handler) WithCDNBase(base string) *Handler {
 	return h
 }
 
+// noSniff keeps browsers to each response's declared type.
+func noSniff(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
+}
+
 func NewServer(handler http.Handler, cfg config.Config) *http.Server {
 	return &http.Server{
 		Addr:              cfg.ListenAddress,
-		Handler:           handler,
+		Handler:           noSniff(handler),
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
 		ReadTimeout:       cfg.ReadTimeout,
 		WriteTimeout:      cfg.WriteTimeout,
@@ -310,7 +319,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
 	run, err := h.store.GetLatestSync(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database_unavailable"}, "")
+		writeUnavailable(w, err, "")
 		return
 	}
 	writeJSON(w, http.StatusOK, publicview.Health(h.now(), run), "")
@@ -319,7 +328,7 @@ func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) revision(w http.ResponseWriter, r *http.Request) {
 	revision, err := h.store.GetDashboardRevision(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database_unavailable"}, "")
+		writeUnavailable(w, err, "")
 		return
 	}
 	var since *int64
@@ -368,9 +377,9 @@ func (h *Handler) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case errors.Is(err, errDashboardEncoding):
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error"}, "")
+		writeInternalError(w, err)
 	case err != nil:
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database_unavailable"}, "")
+		writeUnavailable(w, err, "")
 	default:
 		writePreparedJSON(w, r, entry.body, entry.etag)
 	}
@@ -455,10 +464,10 @@ func (h *Handler) calendar(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if errors.Is(err, sqlite.ErrUnavailable) || errors.Is(err, sqlite.ErrSchema) {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database_unavailable"}, "")
+			writeUnavailable(w, err, "")
 			return
 		}
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database_unavailable"}, "")
+		writeUnavailable(w, err, "")
 		return
 	}
 	items := make([]any, 0, len(calendar.Items))
@@ -512,6 +521,19 @@ func writeMethodNotAllowed(w http.ResponseWriter, allow string) {
 	writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"}, "")
 }
 
+// writeUnavailable answers a failed read of the snapshot and logs err, which
+// the response does not show.
+func writeUnavailable(w http.ResponseWriter, err error, cacheControl string) {
+	httpx.LogFailure("request failed: database_unavailable", err)
+	writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database_unavailable"}, cacheControl)
+}
+
+// writeInternalError answers a response that could not be built and logs err.
+func writeInternalError(w http.ResponseWriter, err error) {
+	httpx.LogFailure("request failed: internal_error", err)
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error"}, "")
+}
+
 func writeJSON(w http.ResponseWriter, status int, value any, cacheControl string) {
 	if cacheControl != "" {
 		w.Header().Set("Cache-Control", cacheControl)
@@ -536,7 +558,7 @@ func writeJSON(w http.ResponseWriter, status int, value any, cacheControl string
 func writeRevalidatedJSON(w http.ResponseWriter, r *http.Request, value any, validated any) {
 	body, err := json.Marshal(value)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error"}, "")
+		writeInternalError(w, err)
 		return
 	}
 	validator := body

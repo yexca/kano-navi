@@ -2,11 +2,13 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
-
-	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/oplog"
+	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
 
 // TriggeredBySourceSchedule labels the runs of source schedules in the run
@@ -45,6 +47,7 @@ type Scheduler struct {
 	mu            sync.Mutex
 	cancel        context.CancelFunc
 	wg            sync.WaitGroup
+	loop          oplog.Loop
 }
 
 func (s *Scheduler) Start() {
@@ -69,7 +72,7 @@ func (s *Scheduler) Start() {
 			case <-t.C:
 				// A source stays due until it runs, so a failed lookup or
 				// submission is retried on the next tick.
-				_, _ = s.Tick(ctx)
+				s.TickNow(ctx)
 			case <-ctx.Done():
 				return
 			}
@@ -93,6 +96,18 @@ func (s *Scheduler) Status() map[string]any {
 		interval = 30 * time.Second
 	}
 	return map[string]any{"running": s.cancel != nil, "enabled": s.Enabled, "tickSeconds": int(interval / time.Second)}
+}
+
+// TickNow is Tick for a caller that does not wait for its outcome, the timer
+// loop or an operator who started a timer: a failure is logged.
+func (s *Scheduler) TickNow(ctx context.Context) {
+	_ = s.loop.Run(ctx, "source schedules", func(ctx context.Context) error {
+		_, err := s.Tick(ctx)
+		if errors.Is(err, sqlite.ErrWorkflowBusy) {
+			return nil
+		}
+		return err
+	})
 }
 
 // Tick submits the due source schedule with the earliest next run, so a
@@ -132,7 +147,7 @@ func (s *Scheduler) submitSource(ctx context.Context, schedule sqlite.SourceSche
 	if s.Queue != nil {
 		run, err = s.Queue.SubmitDefinition(ctx, definition, TriggerScheduler, nil)
 		if err == nil {
-			_ = s.Store.LabelSyncRun(ctx, run.ID, "workflow", TriggeredBySourceSchedule)
+			s.label(ctx, run.ID)
 		}
 		return run, err
 	}
@@ -140,6 +155,14 @@ func (s *Scheduler) submitSource(ctx context.Context, schedule sqlite.SourceSche
 	if err != nil || run.Status != "queued" {
 		return run, err
 	}
-	_ = s.Store.LabelSyncRun(ctx, run.ID, "workflow", TriggeredBySourceSchedule)
+	s.label(ctx, run.ID)
 	return s.Executor.ExecuteRun(ctx, run)
+}
+
+// label names the run in the history. The run is already queued, so a
+// missing label only changes how it reads.
+func (s *Scheduler) label(ctx context.Context, runID string) {
+	if err := s.Store.LabelSyncRun(ctx, runID, "workflow", TriggeredBySourceSchedule); err != nil {
+		oplog.Failure("workflow run history label not saved", err, "run", runID)
+	}
 }

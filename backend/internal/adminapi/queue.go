@@ -30,7 +30,7 @@ func (a *api) scheduleQueue(w http.ResponseWriter, r *http.Request) {
 	}
 	preview, err := a.Queues.Schedule(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"queue": preview, "skipped": a.skipped("schedule")})
@@ -43,7 +43,7 @@ func (a *api) translationQueue(w http.ResponseWriter, r *http.Request) {
 	}
 	preview, err := a.Queues.Translation(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"queue": preview, "skipped": a.skipped("translate")})
@@ -76,12 +76,12 @@ func (a *api) youtubeQueue(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	state, err := a.Store.YoutubeRecentState(ctx, a.Youtube.Options.ChannelID)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	settings, err := a.Store.SyncSettings(ctx)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	groups := []struct {
@@ -107,7 +107,7 @@ func (a *api) youtubeQueue(w http.ResponseWriter, r *http.Request) {
 	}
 	stored, err := a.Store.StoredYoutubeVideos(ctx, missing)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	for i, entry := range entries {
@@ -160,17 +160,17 @@ func (a *api) xRefreshQueue(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	items, total, err := a.Store.RefreshRequests(ctx, refreshQueueLimit)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	settings, err := a.Store.SyncSettings(ctx)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	reads, err := a.refreshReads(ctx, items, settings.XMaxStatusRequests)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	taken := map[string]int{}

@@ -318,12 +318,12 @@ func (a *Admin) updateOrigin(w http.ResponseWriter, r *http.Request) {
 func (a *Admin) generate(w http.ResponseWriter, r *http.Request) {
 	settings, err := a.read(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	key, err := webbotauth.GenerateKey(a.random)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+		httpx.InternalError(w, err)
 		return
 	}
 	now := a.now()
@@ -355,19 +355,19 @@ func writeSealError(w http.ResponseWriter, err error) {
 		httpx.WriteCode(w, http.StatusServiceUnavailable, "secrets_key_unavailable")
 		return
 	}
-	httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+	httpx.InternalError(w, err)
 }
 
 // write stores the changes in one transaction (an empty value deletes the
 // row), then reloads and applies the settings and answers the status.
 func (a *Admin) write(w http.ResponseWriter, ctx context.Context, changes map[string]string) {
 	if err := a.save(ctx, changes); err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	settings, err := a.read(ctx)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	a.apply(settings)

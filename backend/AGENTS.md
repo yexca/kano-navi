@@ -60,6 +60,8 @@ assets. Packaged Journey, LINE BLOG and Works media follow
 
 ## Which Page To Open
 
+- Failure records, error causes, background goroutines:
+  [Server log](../docs/architecture/server-log.md)
 - Commands, startup, package ownership, static serving:
   [Backend](../docs/architecture/backend.md)
 - The page-read and synchronization boundary:

@@ -138,6 +138,7 @@ function EnrollDialog({
     return () => {
       live = false
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- only a new round starts another enrollment.
   }, [round])
   const close = () => {
     if (!bound.current) void api.cancelTOTP().catch(() => {})

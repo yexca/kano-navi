@@ -474,7 +474,7 @@
     font-size: 13px;
   }
 
-  .archive-card .video-thumb-missing {
+  .archive-card .media-missing {
     grid-template-columns: minmax(0, 1fr);
     padding-inline: 6px;
     font-size: 10px;

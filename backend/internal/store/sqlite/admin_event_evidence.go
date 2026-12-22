@@ -3,10 +3,11 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // Evidence roles: a post the entry was extracted from, a post of an entry
@@ -77,14 +78,14 @@ func (s *Store) AdminEventEvidence(ctx context.Context, id string) (AdminEventEv
  SELECT es.event_id,es.source,es.source_item_id,COALESCE(es.url,''),EXISTS (SELECT 1 FROM posts p WHERE p.id=es.source_item_id AND p.source=es.source)
  FROM q, `+eventEvidenceSQL("q", "es")+` ORDER BY es.id`, id)
 	if err != nil {
-		return AdminEventEvidence{}, fmt.Errorf("%w: event evidence", ErrUnavailable)
+		return AdminEventEvidence{}, fault.Wrap(ErrUnavailable, "event evidence", err)
 	}
 	for rows.Next() {
 		var owner, source, itemID, link string
 		var stored int
 		if err := rows.Scan(&owner, &source, &itemID, &link, &stored); err != nil {
 			rows.Close()
-			return AdminEventEvidence{}, fmt.Errorf("%w: event evidence", ErrUnavailable)
+			return AdminEventEvidence{}, fault.Wrap(ErrUnavailable, "event evidence", err)
 		}
 		role := EvidenceSource
 		if owner != id {
@@ -102,7 +103,7 @@ func (s *Store) AdminEventEvidence(ctx context.Context, id string) (AdminEventEv
 	if cancelled := event.CancellationSourceItemID; cancelled != nil && *cancelled != "" {
 		var stored int
 		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM posts WHERE id=?)`, *cancelled).Scan(&stored); err != nil {
-			return AdminEventEvidence{}, fmt.Errorf("%w: event evidence", ErrUnavailable)
+			return AdminEventEvidence{}, fault.Wrap(ErrUnavailable, "event evidence", err)
 		}
 		if stored != 0 {
 			addPost(*cancelled, EvidenceCancellation)
@@ -131,7 +132,7 @@ func (s *Store) AdminEventEvidence(ctx context.Context, id string) (AdminEventEv
 func closeEvidenceRows(rows *sql.Rows) error {
 	if err := rows.Err(); err != nil {
 		rows.Close()
-		return fmt.Errorf("%w: event evidence", ErrUnavailable)
+		return fault.Wrap(ErrUnavailable, "event evidence", err)
 	}
 	return rows.Close()
 }
@@ -205,14 +206,14 @@ func (s *Store) evidenceNearbyIDs(ctx context.Context, event AdminEvent, evidenc
 	args = append(args, anchor.UTC().Format(time.RFC3339), evidenceNearbyLimit)
 	rows, err := s.db.QueryContext(ctx, `SELECT p.id FROM posts p WHERE `+where+` ORDER BY ABS(julianday(p.published_at)-julianday(?)),p.id LIMIT ?`, args...)
 	if err != nil {
-		return nil, fmt.Errorf("%w: event evidence", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "event evidence", err)
 	}
 	ids := []string{}
 	for rows.Next() {
 		var postID string
 		if err := rows.Scan(&postID); err != nil {
 			rows.Close()
-			return nil, fmt.Errorf("%w: event evidence", ErrUnavailable)
+			return nil, fault.Wrap(ErrUnavailable, "event evidence", err)
 		}
 		ids = append(ids, postID)
 	}

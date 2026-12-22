@@ -3,9 +3,12 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // Run history retention: finished runs older than their window are deleted
@@ -73,16 +76,16 @@ func (s *Store) SaveRunRetention(ctx context.Context, settings RunRetention) err
 	now := workflowTime(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ErrUnavailable
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	for key, value := range map[string]int{settingRunRetentionSucceeded: settings.SucceededDays, settingRunRetentionFailed: settings.FailedDays} {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO app_settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`, key, strconv.Itoa(value), now); err != nil {
-			return ErrUnavailable
+			return fault.Wrap(ErrUnavailable, "", err)
 		}
 	}
-	if tx.Commit() != nil {
-		return ErrUnavailable
+	if err := tx.Commit(); err != nil {
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	return nil
 }
@@ -123,8 +126,8 @@ func (s *Store) pruneBatch(ctx context.Context, prune func(context.Context, *sql
 	if err != nil {
 		return 0, err
 	}
-	if tx.Commit() != nil {
-		return 0, ErrWorkflowStorage
+	if err := tx.Commit(); err != nil {
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return n, nil
 }
@@ -169,19 +172,19 @@ func pruneWorkflowRuns(ctx context.Context, tx *sql.Tx, settings RunRetention, n
  AND r.id NOT IN(SELECT job_id FROM sync_runs WHERE id=`+newestSuccessfulSync+` AND job_id IS NOT NULL)
  LIMIT ?`, append(args, runPruneBatch)...)
 	if err != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	var ids []any
 	for rows.Next() {
 		var id string
 		if err = rows.Scan(&id); err != nil {
 			rows.Close()
-			return 0, ErrWorkflowStorage
+			return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 		}
 		ids = append(ids, id)
 	}
-	if rows.Close() != nil || rows.Err() != nil {
-		return 0, ErrWorkflowStorage
+	if err = errors.Join(rows.Close(), rows.Err()); err != nil {
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	if len(ids) == 0 {
 		return 0, nil
@@ -194,7 +197,7 @@ func pruneWorkflowRuns(ctx context.Context, tx *sql.Tx, settings RunRetention, n
 		`DELETE FROM workflow_runs WHERE id IN(` + in + `)`,
 	} {
 		if _, err = tx.ExecContext(ctx, statement, ids...); err != nil {
-			return 0, ErrWorkflowStorage
+			return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 		}
 	}
 	return len(ids), nil
@@ -214,11 +217,11 @@ func pruneUnlinkedSyncRuns(ctx context.Context, tx *sql.Tx, settings RunRetentio
  AND id IS NOT `+newestSuccessfulSync+`
  LIMIT ?)`, append(args, runPruneBatch)...)
 	if err != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	n, err := result.RowsAffected()
 	if err != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return int(n), nil
 }

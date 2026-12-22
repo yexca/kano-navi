@@ -39,7 +39,9 @@
   bursts, and only enqueue existing workflow steps rather than write data.
 - Extract only the fields needed from external HTML/JSON. Filter stack traces, absolute paths, and raw responses before displaying anything.
   The request log records only a normalized route, method, status, duration
-  and response size. Never log an error value, request body or header:
+  and response size. Never log a request body or header, or an upstream
+  body. An error value goes to the failure log only through `internal/oplog`,
+  which redacts it (see [Causes](../architecture/server-log.md#causes)):
   upstream and parser errors can carry original JSON bodies, headers,
   passwords and provider secrets. Request bodies are bounded before parsing;
   invalid JSON and oversized bodies return 400/413 with a controlled error

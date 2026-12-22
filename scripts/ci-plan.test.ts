@@ -40,6 +40,7 @@ test("documentation-only PRs skip planned jobs while unknown paths require full 
       "backend/README.md",
       ".github/ISSUE_TEMPLATE/bug_report.yml",
       ".env.example",
+      ".oxlintrc.json",
       "docker-compose.yml",
       ".claude/settings.json",
     ),

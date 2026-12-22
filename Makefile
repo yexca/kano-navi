@@ -21,7 +21,7 @@ GO_LDFLAGS = -X github.com/yexca/kano-navi/backend/internal/buildinfo.Version=$(
 .PHONY: help node-check install dev dev-client dev-server build preview start seed sync go-check go-format-check go-build-check go-container-check go-test
 .PHONY: go-build go-start go-docker-build go-lint go-vet go-race actionlint
 .PHONY: backend-race-shard backend-race-durations go-test-shard-test
-.PHONY: format format-check typecheck docs-check check-docs sensitive-check check-sensitive privacy-check test-sensitive test-frontend
+.PHONY: format format-check frontend-lint typecheck docs-check check-docs sensitive-check check-sensitive privacy-check test-sensitive test-frontend
 .PHONY: pattern-check pattern-baseline test-patterns
 .PHONY: audit npm-audit npm-audit-production npm-audit-signatures go-audit
 .PHONY: smoke docker-build production-smoke ci-fast ci-style ci-backend ci-backend-static ci-backend-race ci-frontend check ci-local ci
@@ -118,6 +118,11 @@ format:
 format-check:
 	$(NPM) run format:check
 
+# React hook, JSX and accessibility rules listed in .oxlintrc.json, over the
+# frontend, the scripts and the tests.
+frontend-lint:
+	$(NPM) run lint
+
 typecheck:
 	$(NPM) run typecheck
 
@@ -190,10 +195,10 @@ production-smoke:
 
 # Fast local feedback for ordinary edits. It uses the installed toolchain and
 # never installs dependencies, runs tests, starts Docker, or contacts sources.
-ci-fast: node-check format-check go-format-check docs-check sensitive-check pattern-check
+ci-fast: node-check format-check frontend-lint go-format-check docs-check sensitive-check pattern-check
 
 # Narrow checks use the existing locked installation and never fetch source data.
-ci-style: node-check format-check go-format-check docs-check actionlint test-sensitive test-patterns test-ci-plan go-test-shard-test sensitive-check pattern-check
+ci-style: node-check format-check frontend-lint go-format-check docs-check actionlint test-sensitive test-patterns test-ci-plan go-test-shard-test sensitive-check pattern-check
 
 ci-backend: ci-backend-static ci-backend-race
 

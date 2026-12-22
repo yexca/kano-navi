@@ -36,6 +36,17 @@ called. `Settled` times a run whose posts are all settled, `Judged` a run
 that loads and judges every post (as after an extractor version, keyword or
 stage change), and `Preview` the queue preview judging every post.
 
+The polled console overview has a synthetic benchmark of the whole request
+and of its two aggregate reads. Run it from `backend/`:
+
+```bash
+go test ./internal/adminapi -run '^$' -bench BenchmarkOverviewSynthetic -benchtime 30x
+```
+
+Its fixture (`backend/internal/testutil/overview.go`) writes 17,500 posts with
+a wide `raw_json`, of which about one in fifteen carries extraction or
+translation state, beside events, videos and run history.
+
 ## Contracts the Measurements Check
 
 - `TestDashboardSynthetic10kCollectionsStayBounded`, on the same fixture,
@@ -60,6 +71,16 @@ stage change), and `Preview` the queue preview judging every post.
   videos and the confirmed cancellations match an event by its entry ID,
   source item, event sources or stream URL through their indexes, each as a
   lookup of its own, and never walk the events for every video.
+- The console overview's aggregates never walk the posts table:
+  `TestAdminOverviewCountsNeverWalkThePosts` checks that failed and requested
+  posts are looked up from their extraction and translation states and refresh
+  requests from `posts_refresh_requested_idx`, and
+  `TestAdminOverviewCountsMatchTheirRules` that each count equals its rule
+  applied to every post.
+- Polled reads leave the writer connection alone:
+  `TestOverviewReadsWhileTheWriterIsHeld` and
+  `TestVisitorRegionReadsWhileTheWriterIsHeld` check that both routes answer
+  with the committed state while a transaction holds the writer.
 - A dashboard read at an unchanged revision is answered from the
   [prepared response](../architecture/backend.md#text-transfer-and-static-caching):
   `TestDashboardCacheFollowsTheRevision` checks that hits keep the body and

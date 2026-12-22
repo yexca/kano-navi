@@ -53,6 +53,11 @@ before a step starts, such as right after the claim or the previous step,
 fails the step that was about to start with `timeout`, still retryable, and
 blocks only the steps after it.
 
+**Failures in the log.** The stored code of a step or run is one of a fixed
+list. The step's own code and the cause behind it are in the
+[server log](../server-log.md#records) under the run's ID. A step that
+panics fails with `internal` and is not retried.
+
 **Retry.** A step error carries a category. `timeout`, `rate_limited` and
 `dependency_unavailable` are retryable and get one more attempt in the same
 run, five seconds later; `permanent`, `schema_failure`, `validation_failure`, `cancelled` and

@@ -4,8 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // Video history keeps what a platform reported before a creator replaced it:
@@ -156,7 +157,7 @@ func (s *Store) VideoHistory(ctx context.Context, id string) (VideoHistory, erro
 	out := VideoHistory{Video: video, Revisions: []VideoRevision{}, Thumbnails: []VideoThumbnail{}}
 	rows, err := s.db.QueryContext(ctx, `SELECT id,origin,COALESCE(title,''),kind,thumbnail_media_id,thumbnail_sha256,replaced_at FROM video_revisions WHERE video_id=? ORDER BY id DESC LIMIT ?`, id, maxVideoRevisions)
 	if err != nil {
-		return VideoHistory{}, fmt.Errorf("%w: video history unavailable", ErrUnavailable)
+		return VideoHistory{}, fault.Wrap(ErrUnavailable, "video history unavailable", err)
 	}
 	type pinned struct{ media, hash sql.NullString }
 	files := []pinned{}
@@ -165,15 +166,15 @@ func (s *Store) VideoHistory(ctx context.Context, id string) (VideoHistory, erro
 		var kind, media, hash sql.NullString
 		if err = rows.Scan(&r.ID, &r.Origin, &r.Title, &kind, &media, &hash, &r.ReplacedAt); err != nil {
 			rows.Close()
-			return VideoHistory{}, fmt.Errorf("%w: video history unavailable", ErrUnavailable)
+			return VideoHistory{}, fault.Wrap(ErrUnavailable, "video history unavailable", err)
 		}
 		r.Kind = nullString(kind)
 		out.Revisions = append(out.Revisions, r)
 		files = append(files, pinned{media, hash})
 	}
 	rows.Close()
-	if rows.Err() != nil {
-		return VideoHistory{}, fmt.Errorf("%w: video history unavailable", ErrUnavailable)
+	if err := rows.Err(); err != nil {
+		return VideoHistory{}, fault.Wrap(ErrUnavailable, "video history unavailable", err)
 	}
 	for i := range out.Revisions {
 		out.Revisions[i].ThumbnailStatus = "missing"
@@ -182,7 +183,7 @@ func (s *Store) VideoHistory(ctx context.Context, id string) (VideoHistory, erro
 		}
 	}
 	if out.Thumbnails, err = s.videoThumbnails(ctx, id); err != nil {
-		return VideoHistory{}, fmt.Errorf("%w: video history unavailable", ErrUnavailable)
+		return VideoHistory{}, fault.Wrap(ErrUnavailable, "video history unavailable", err)
 	}
 	return out, nil
 }

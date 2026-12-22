@@ -16,9 +16,11 @@ import (
 	"github.com/yexca/kano-navi/backend/internal/adminauth/totpadmin"
 	"github.com/yexca/kano-navi/backend/internal/config"
 	"github.com/yexca/kano-navi/backend/internal/dotenv"
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/httpapi"
 	"github.com/yexca/kano-navi/backend/internal/jobs"
 	"github.com/yexca/kano-navi/backend/internal/mediadownload"
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 	xsource "github.com/yexca/kano-navi/backend/internal/source/x"
 	ytsource "github.com/yexca/kano-navi/backend/internal/source/youtube"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
@@ -34,6 +36,7 @@ Commands:
   serve        Serve the public API, operator console, workflows, MCP and built frontend
   seed         Create the database if missing and add missing static records (-overwrite restores them)
   sync         Run one full synchronization and exit
+  backup       Copy the database into a new file while the service runs, without media (-database <path> <output file>)
   responses    List or export captured source responses
   migrate-llm  Store OPENAI_API_KEY as the encrypted key of the openai-default provider (-force replaces)
   variants     Make the smaller copies of the LINE BLOG, Works and Journey images (-data, -out)
@@ -46,6 +49,7 @@ Commands:
 Common flags: -database <path>  -static <directory>  -listen <address>`
 
 func main() {
+	oplog.Setup()
 	args := os.Args[1:]
 	command := ""
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -59,6 +63,8 @@ func main() {
 		args = append([]string{"-healthcheck"}, args...)
 	case "seed", "sync", "migrate-llm":
 		os.Exit(runCommand(command, args))
+	case "backup":
+		os.Exit(runBackup(args, os.Stdout))
 	case "responses":
 		os.Exit(runResponses(args))
 	case "variants":
@@ -83,17 +89,15 @@ func main() {
 	// environment variables always win.
 	for _, arg := range args {
 		if name := strings.TrimLeft(arg, "-"); name == "standalone" || name == "healthcheck" {
-			if dotenv.Load(".env") != nil {
-				fmt.Fprintln(os.Stderr, "kano-go: environment file could not be read")
-				os.Exit(2)
+			if err := dotenv.Load(".env"); err != nil {
+				os.Exit(failWith("environment file could not be read", err, 2))
 			}
 			break
 		}
 	}
 	cfg, err := config.Parse(args)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "kano-go: invalid configuration")
-		os.Exit(2)
+		os.Exit(failWith("invalid configuration", err, 2))
 	}
 	if cfg.HealthCheck {
 		os.Exit(runHealthCheck(cfg))
@@ -102,17 +106,14 @@ func main() {
 		os.Exit(runStandalone(cfg))
 	}
 	if cfg.EnableAdminWrites && os.Getenv("APP_MODE") != "development" {
-		fmt.Fprintln(os.Stderr, "kano-go: admin writes require APP_MODE=development")
-		os.Exit(2)
+		os.Exit(fail("admin writes require APP_MODE=development", 2))
 	}
 	enableSources := cfg.EnableXSync || cfg.EnableYoutubeSync || cfg.EnableMediaDownloads || cfg.EnableScheduler
 	if (enableSources || cfg.Initialize) && os.Getenv("APP_MODE") != "development" {
-		fmt.Fprintln(os.Stderr, "kano-go: source and workflow writes require APP_MODE=development")
-		os.Exit(2)
+		os.Exit(fail("source and workflow writes require APP_MODE=development", 2))
 	}
 	if cfg.Initialize && strings.TrimSpace(os.Getenv("LLM_SECRETS_KEY")) == "" {
-		fmt.Fprintln(os.Stderr, "kano-go: initialization requires LLM_SECRETS_KEY")
-		os.Exit(2)
+		os.Exit(fail("initialization requires LLM_SECRETS_KEY", 2))
 	}
 	var admin *adminauth.Auth
 	// Without any admin environment, read-only mode serves public reads only.
@@ -121,13 +122,11 @@ func main() {
 	if os.Getenv("APP_MODE") != "" || os.Getenv("ADMIN_PASSWORD") != "" || os.Getenv("ADMIN_ORIGIN") != "" || os.Getenv("ADMIN_TOTP_SECRET") != "" || os.Getenv("ADMIN_TRUSTED_PROXIES") != "" {
 		adminConfig, configErr := adminauth.ResolveEnv()
 		if configErr != nil {
-			fmt.Fprintln(os.Stderr, "kano-go: invalid admin configuration")
-			os.Exit(2)
+			os.Exit(failWith("invalid admin configuration", configErr, 2))
 		}
 		admin, err = adminauth.New(adminConfig)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "kano-go: invalid admin configuration")
-			os.Exit(2)
+			os.Exit(failWith("invalid admin configuration", err, 2))
 		}
 	}
 	var store *sqlite.Store
@@ -141,29 +140,25 @@ func main() {
 		store, err = sqlite.OpenReadOnly(cfg.DatabasePath)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "kano-go: database unavailable")
-		os.Exit(1)
+		os.Exit(failWith("database unavailable", err, 1))
 	}
 	defer store.Close()
 	// A one-time code bound in the console applies here too; one that cannot
 	// be opened refuses startup.
 	if admin != nil {
 		if _, _, err = totpadmin.Load(context.Background(), store.DB(), strings.TrimSpace(os.Getenv("LLM_SECRETS_KEY")), admin); err != nil {
-			fmt.Fprintln(os.Stderr, "kano-go: "+err.Error())
-			os.Exit(2)
+			os.Exit(fail(fault.Describe(err), 2))
 		}
 	}
 
 	var queue *workflow.Queue
 	if enableSources {
 		if err = store.ImportSyncSettings(context.Background(), os.Getenv); err != nil {
-			fmt.Fprintln(os.Stderr, "kano-go: sync settings unavailable")
-			os.Exit(1)
+			os.Exit(failWith("sync settings unavailable", err, 1))
 		}
 		if cfg.EnableXSync || cfg.EnableMediaDownloads {
 			if err = store.RepairLegacyXMedia(context.Background()); err != nil {
-				fmt.Fprintln(os.Stderr, "kano-go: workflow unavailable")
-				os.Exit(1)
+				os.Exit(failWith("workflow unavailable", err, 1))
 			}
 		}
 		steps := &workflow.SourceSteps{Store: store}
@@ -185,8 +180,7 @@ func main() {
 		queue = &workflow.Queue{Store: store, Executor: executor}
 		defer queue.Close()
 		if err = queue.Recover(context.Background()); err != nil {
-			fmt.Fprintln(os.Stderr, "kano-go: workflow recovery unavailable")
-			os.Exit(1)
+			os.Exit(failWith("workflow recovery unavailable", err, 1))
 		}
 		queue.StartRecovery()
 	}
@@ -224,11 +218,9 @@ func main() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 		defer cancel()
 		if err := httpapi.Shutdown(shutdownCtx, server); err != nil {
-			fmt.Fprintln(os.Stderr, "kano-go: graceful shutdown failed")
-			os.Exit(1)
+			os.Exit(failWith("graceful shutdown failed", err, 1))
 		}
-	case <-errCh:
-		fmt.Fprintln(os.Stderr, "kano-go: HTTP server stopped unexpectedly")
-		os.Exit(1)
+	case err := <-errCh:
+		os.Exit(failWith("HTTP server stopped unexpectedly", err, 1))
 	}
 }

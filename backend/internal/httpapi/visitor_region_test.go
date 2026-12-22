@@ -1,10 +1,13 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 	"github.com/yexca/kano-navi/backend/internal/testutil"
@@ -100,5 +103,39 @@ func TestVisitorRegionReadsPersistedSettingsForMainlandRequests(t *testing.T) {
 	payload := decodeObject(t, recorder)
 	if payload["enabled"] != true || payload["mainlandChina"] != true || payload["providerName"] != "Synthetic provider" || payload["mirrorUrl"] != "https://mirror.example.test" {
 		t.Fatalf("payload=%v", payload)
+	}
+}
+
+// Every page load asks for the settings, so the read must not wait for a
+// transaction that holds the only writer connection.
+func TestVisitorRegionReadsWhileTheWriterIsHeld(t *testing.T) {
+	store, err := sqlite.OpenStandalone(filepath.Join(t.TempDir(), "database", "kano.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	if _, err = store.DB().Exec(`INSERT INTO app_settings(key,value,updated_at) VALUES
+		('visitor_region_enabled','1','2026-10-11T00:00:00.000Z'),
+		('visitor_region_provider_name','Synthetic provider','2026-10-11T00:00:00.000Z'),
+		('visitor_region_provider_url','https://provider.example.test','2026-10-11T00:00:00.000Z'),
+		('visitor_region_mirror_url','https://mirror.example.test','2026-10-11T00:00:00.000Z')`); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := store.DB().Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(`UPDATE app_settings SET value='0' WHERE key='visitor_region_enabled'`); err != nil {
+		t.Fatal(err)
+	}
+	// The bound is for a blocked read, not a timing: a failed setting read
+	// answers as disabled.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	recorder := httptest.NewRecorder()
+	NewHandler(store).ServeHTTP(recorder, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/visitor-region", nil))
+	if payload := decodeObject(t, recorder); recorder.Code != http.StatusOK || payload["enabled"] != true || payload["providerName"] != "Synthetic provider" {
+		t.Fatalf("status=%d payload=%v", recorder.Code, payload)
 	}
 }

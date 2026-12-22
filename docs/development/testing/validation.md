@@ -20,8 +20,8 @@ The Make targets for each kind of change and how formatting stays portable.
 | Request owners and file sizes against the baseline     | make pattern-check    | Node and Git                             |
 | Dependency advisories and npm registry signatures      | make audit            | Locked installation, Go and network      |
 
-`make ci-fast` runs only formatting, documentation-link, sensitive-information
-and [pattern ratchet](#pattern-ratchet) checks; it does not reinstall
+`make ci-fast` runs only formatting, [frontend lint](#frontend-lint),
+documentation-link, sensitive-information and [pattern ratchet](#pattern-ratchet) checks; it does not reinstall
 dependencies, run tests, or start Docker. Use it
 for small edits, then add `make typecheck`, `make go-test` or `make test-frontend`
 when the affected code needs that check.
@@ -50,6 +50,25 @@ so a Windows checkout does not require rewriting otherwise unchanged source.
 Local tool state (.claude apart from its skills and the shared settings.json,
 and .codegraph) is excluded from formatting; this does not widen the privacy
 scanner's exclusions.
+
+## Frontend Lint
+
+make frontend-lint, in ci-fast and ci-style, runs oxlint over `src/`,
+`scripts/` and `tests/` with the rules `.oxlintrc.json` lists: React's hook
+rules, JSX keys, accessible names and roles, and expressions that cannot mean
+what they say. Rules are listed one by one, so an oxlint update adds none.
+An intended exception takes an `oxlint-disable-next-line` comment with its
+reason; one that no longer applies fails the check. The rules against click
+handlers on plain elements stay out: cards, dialogs and section headers take
+clicks beside the link, button or Escape key that serves the keyboard.
+
+## Go Function Complexity
+
+`gocyclo` in `scripts/golangci-lint.yml` (make go-lint) limits a Go function
+outside the tests to a cyclomatic complexity of 40. The longer functions that
+predate the limit are listed there with their measured value, and a change
+that moves one fails until its entry is lowered, or removed once it is within
+the limit. Split the function instead of raising an entry or adding one.
 
 ## Pattern Ratchet
 

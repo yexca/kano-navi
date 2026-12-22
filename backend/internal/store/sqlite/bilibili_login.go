@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // bilibiliLoginSetting is the app_settings row of the Bilibili login the
@@ -24,7 +26,7 @@ func (s *Store) BilibiliLoginRecord(ctx context.Context) (string, error) {
 		return "", nil
 	}
 	if err != nil {
-		return "", ErrUnavailable
+		return "", fault.Wrap(ErrUnavailable, "", err)
 	}
 	return value, nil
 }
@@ -57,11 +59,11 @@ func (s *Store) SwapBilibiliLoginRecord(ctx context.Context, from, to string) (b
 		result, err = s.db.ExecContext(ctx, `UPDATE app_settings SET value=?, updated_at=? WHERE key=? AND value=?`, to, now, bilibiliLoginSetting, from)
 	}
 	if err != nil {
-		return false, ErrUnavailable
+		return false, fault.Wrap(ErrUnavailable, "", err)
 	}
 	changed, err := result.RowsAffected()
 	if err != nil {
-		return false, ErrUnavailable
+		return false, fault.Wrap(ErrUnavailable, "", err)
 	}
 	return changed == 1, nil
 }

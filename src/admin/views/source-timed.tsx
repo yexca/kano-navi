@@ -117,6 +117,7 @@ export function TimedReadsPanel({
   const [busy, setBusy] = useState(false)
   // A saved change elsewhere, such as the timer switch, keeps the edits: the
   // draft resets only when the saved settings' content changes.
+  // oxlint-disable-next-line react/exhaustive-deps -- savedKey is saved's content.
   useEffect(() => setDraft(saved), [savedKey])
   const set = (patch: Partial<TimedDraft>) =>
     setDraft((current) => ({ ...current, ...patch }))

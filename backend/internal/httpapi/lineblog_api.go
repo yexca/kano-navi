@@ -43,7 +43,7 @@ func (h *Handler) lineblogIndex(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) writeArchiveJSON(w http.ResponseWriter, r *http.Request, body json.RawMessage) {
 	rewritten, err := h.publicJSON(body)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error"}, "")
+		writeInternalError(w, err)
 		return
 	}
 	writeRevalidatedJSON(w, r, json.RawMessage(rewritten), nil)

@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 )
 
 const (
@@ -78,6 +80,7 @@ func (h *revisionHub) unsubscribe(updates chan int64) {
 // stream. It stops once no stream is open, so an idle process keeps no
 // timer, and forgets the last revision so a later stream starts fresh.
 func (h *revisionHub) watch() {
+	var loop oplog.Loop
 	ticker := time.NewTicker(h.interval)
 	defer ticker.Stop()
 	for {
@@ -93,9 +96,14 @@ func (h *revisionHub) watch() {
 			return
 		}
 		h.mu.Unlock()
-		ctx, cancel := context.WithTimeout(context.Background(), h.interval*5)
-		revision, err := h.read(ctx)
-		cancel()
+		var revision int64
+		err := loop.Run(context.Background(), "revision stream", func(ctx context.Context) error {
+			ctx, cancel := context.WithTimeout(ctx, h.interval*5)
+			defer cancel()
+			var err error
+			revision, err = h.read(ctx)
+			return err
+		})
 		if err != nil {
 			// A failed read keeps the last known revision; streams stay open.
 			continue
@@ -147,7 +155,7 @@ func (h *Handler) revisionEvents(w http.ResponseWriter, r *http.Request) {
 	defer h.streams.unsubscribe(updates)
 	revision, err := h.store.GetDashboardRevision(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database_unavailable"}, "no-store")
+		writeUnavailable(w, err, "no-store")
 		return
 	}
 	controller := http.NewResponseController(w)

@@ -33,7 +33,7 @@ func runVariants(args []string) int {
 	}
 	// The cache is written below an existing directory only.
 	if err := os.MkdirAll(target, 0o755); err != nil {
-		return fail("output directory could not be created", 1)
+		return failWith("output directory could not be created", err, 1)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -41,7 +41,7 @@ func runVariants(args []string) int {
 		result, err := variants.Make(ctx, nil, roots, group, variants.Bounds{})
 		fmt.Printf("%s: %d made, %d kept whole, %d already done, %d failed, %d remaining\n", group, result.Made, result.Kept, result.Skipped, result.Failed, result.Remaining)
 		if err != nil {
-			return fail("stopped before every image was done; run again to resume", 1)
+			return failWith("stopped before every image was done; run again to resume", err, 1)
 		}
 	}
 	fmt.Println("Copies are in " + filepath.Join(target, "cache", "variants"))

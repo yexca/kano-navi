@@ -8,22 +8,24 @@ import type {
 } from "@/types"
 import type { CSSProperties, ReactNode, RefObject } from "react"
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
-import { History, ImageOff, Play, Repeat2, X } from "lucide-react"
+import { History, Play, Repeat2, X } from "lucide-react"
 
 import type { TranslatedTextState } from "@/components/translated-text"
+import { FallbackImage } from "@/components/fallback-image"
 import {
   TranslationToggle,
   useTranslatedText,
 } from "@/components/translated-text"
 import { EmptyNote, Placeholder, SectionTitle } from "@/site/site-shell"
 import { BilibiliLogo, ExternalLink, followCardLink } from "@/site/links"
-import { isMediaUrl, mediaSrcSet } from "@/lib/media"
+import { isMediaUrl } from "@/lib/media"
 import {
   formatJapanDay,
   formatJapanTime,
   formatRelative,
   formatStamp,
 } from "../format"
+import { MediaImage, MissingMedia } from "./media-image"
 import { usePostWallLayout } from "./post-wall-layout"
 import {
   DeletedMark,
@@ -114,7 +116,13 @@ export function PostMediaView({
       />
     )
   }
-  const image = <img src={item.url || undefined} alt={item.alt || ""} />
+  const image = (
+    <FallbackImage
+      src={item.url}
+      alt={item.alt || ""}
+      fallback={<MissingMedia alt={item.alt} t={t} />}
+    />
+  )
   return item.href && isPlayable(item) ? (
     <ExternalLink
       className="media-dialog-play"
@@ -147,7 +155,8 @@ export function postMedia(post: Post): MediaItem[] {
 /**
  * The wording shown: a translation as text, or the original with its
  * stickers inline at text height, each a cached local picture named by its
- * caption, or the caption itself until the picture is cached.
+ * caption, or the caption itself until the picture is cached or when it fails
+ * to load.
  */
 export function PostWording({
   wording,
@@ -162,13 +171,14 @@ export function PostWording({
       {rich.map((segment, index) => {
         if ("text" in segment) return segment.text
         return segment.url && isMediaUrl(segment.url) ? (
-          <img
+          <FallbackImage
             key={index}
             className="post-sticker"
             src={segment.url}
             alt={segment.emoji}
             title={segment.emoji}
             loading="lazy"
+            fallback={segment.emoji}
           />
         ) : (
           segment.emoji
@@ -350,35 +360,15 @@ function MediaGrid({
       }
     >
       {shown.map((item, index) => {
-        if (!item.url)
-          return (
-            <span key={item.id || index} className="post-note-missing">
-              <ImageOff aria-hidden="true" />
-              <span>{t("media.unavailable")}</span>
-            </span>
-          )
+        if (!item.url) return <MissingMedia key={item.id || index} t={t} />
         const more = hidden > 0 && index === shown.length - 1
         const content = (
           <>
-            {lone?.letterboxed ? (
-              <img
-                className="post-media-backdrop"
-                src={item.url}
-                srcSet={mediaSrcSet(item.url, item.width)}
-                sizes={sizes}
-                alt=""
-                aria-hidden="true"
-                loading="lazy"
-              />
-            ) : null}
-            <img
-              src={item.url}
-              srcSet={mediaSrcSet(item.url, item.width)}
+            <MediaImage
+              item={item}
               sizes={sizes}
-              width={item.width ?? undefined}
-              height={item.height ?? undefined}
-              alt={item.alt || ""}
-              loading="lazy"
+              letterboxed={lone?.letterboxed}
+              t={t}
             />
             <MediaKindMark kind={item.kind} />
             {more ? (
@@ -562,13 +552,7 @@ function QuoteThumb({
   const rest = media.length - 1
   const content = (
     <>
-      <img
-        src={item.url || undefined}
-        srcSet={mediaSrcSet(item.url, item.width)}
-        sizes="96px"
-        alt={item.alt || ""}
-        loading="lazy"
-      />
+      <MediaImage item={item} sizes="96px" compact t={t} />
       <MediaKindMark kind={item.kind} />
       {rest > 0 ? (
         <span className="post-quote-count" aria-hidden="true">

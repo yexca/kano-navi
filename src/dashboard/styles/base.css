@@ -23,6 +23,36 @@
 }
 
 /*
+ * An image without a ready or loadable file, filling the frame it would have
+ * filled. A play button or "+N" at the frame's centre stands alone.
+ */
+.media-missing {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  color: var(--soft);
+  font-size: 11px;
+  text-align: center;
+}
+
+.media-missing svg {
+  width: 18px;
+  height: 18px;
+}
+
+.media-missing:has(~ :is(.media-kind-mark.is-video, .post-media-more)) > * {
+  visibility: hidden;
+}
+
+.media-dialog-stage .media-missing {
+  min-width: 240px;
+  min-height: 240px;
+  color: #fff;
+}
+
+/*
  * A card whose title is its link: followCardLink opens it from anywhere on
  * the card, and the card shows the title link's keyboard focus.
  */

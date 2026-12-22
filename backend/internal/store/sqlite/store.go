@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	_ "modernc.org/sqlite"
 )
 
@@ -43,6 +44,9 @@ type Store struct {
 	sourceChain bool
 	// scheduleOffset draws a source schedule's jitter; nil draws at random.
 	scheduleOffset func(spread int64) int64
+	// upgradeBackup names the backup that holds the snapshot from before this
+	// opening upgraded it; empty without an upgrade.
+	upgradeBackup string
 }
 
 // OpenReadOnly opens an existing snapshot without creating directories,
@@ -54,18 +58,18 @@ func OpenReadOnly(filename string) (*Store, error) {
 	}
 	abs, err := filepath.Abs(filename)
 	if err != nil {
-		return nil, fmt.Errorf("%w: invalid path", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "invalid path", err)
 	}
 	info, err := os.Stat(abs)
 	if err != nil || !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%w: snapshot is unavailable", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "snapshot is unavailable", err)
 	}
 
 	// modernc.org/sqlite is a pure-Go driver. mode=ro is part of SQLite's URI
 	// contract and prevents this process from creating or modifying the file.
 	db, err := sql.Open("sqlite", "file:"+abs+"?mode=ro&_pragma=busy_timeout(5000)")
 	if err != nil {
-		return nil, fmt.Errorf("%w: snapshot could not be opened", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "snapshot could not be opened", err)
 	}
 	db.SetMaxOpenConns(4)
 	db.SetMaxIdleConns(4)
@@ -74,7 +78,7 @@ func OpenReadOnly(filename string) (*Store, error) {
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("%w: snapshot could not be read", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "snapshot could not be read", err)
 	}
 	if err := verifySchema(ctx, db); err != nil {
 		_ = db.Close()
@@ -83,12 +87,12 @@ func OpenReadOnly(filename string) (*Store, error) {
 	var workflowTable int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='workflow_migrations'`).Scan(&workflowTable); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("%w: workflow schema could not be inspected", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "workflow schema could not be inspected", err)
 	}
 	if workflowTable == 1 {
 		if err := verifyWorkflowSchema(ctx, db); err != nil {
 			_ = db.Close()
-			return nil, fmt.Errorf("%w: workflow schema unavailable", ErrSchema)
+			return nil, fault.Wrap(ErrSchema, "workflow schema unavailable", err)
 		}
 	}
 	var version int
@@ -110,15 +114,15 @@ func OpenReadOnly(filename string) (*Store, error) {
 func OpenAdminWrites(filename string) (*Store, error) {
 	abs, err := filepath.Abs(strings.TrimSpace(filename))
 	if err != nil {
-		return nil, fmt.Errorf("%w: invalid path", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "invalid path", err)
 	}
 	info, err := os.Stat(abs)
 	if err != nil || !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%w: snapshot is unavailable", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "snapshot is unavailable", err)
 	}
 	db, err := sql.Open("sqlite", "file:"+abs+"?mode=rw&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
 	if err != nil {
-		return nil, fmt.Errorf("%w: snapshot could not be opened", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "snapshot could not be opened", err)
 	}
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
@@ -126,7 +130,7 @@ func OpenAdminWrites(filename string) (*Store, error) {
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("%w: snapshot could not be read", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "snapshot could not be read", err)
 	}
 	if err := verifySchema(ctx, db); err != nil {
 		_ = db.Close()
@@ -137,7 +141,7 @@ func OpenAdminWrites(filename string) (*Store, error) {
 	defer cancel()
 	if err := migrateWorkflowSchema(ctx, db); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("%w: workflow schema unavailable", ErrSchema)
+		return nil, fault.Wrap(ErrSchema, "workflow schema unavailable", err)
 	}
 	store.workflowWritable = true
 	store.workflowVersion = WorkflowSchemaVersion
@@ -180,7 +184,7 @@ func verifySchema(ctx context.Context, db schemaQuerier) error {
 	for table, columns := range required {
 		rows, err := db.QueryContext(ctx, "PRAGMA table_info("+table+")")
 		if err != nil {
-			return fmt.Errorf("%w: schema could not be inspected", ErrUnavailable)
+			return fault.Wrap(ErrUnavailable, "schema could not be inspected", err)
 		}
 		seen := make(map[string]bool, len(columns))
 		for rows.Next() {
@@ -190,18 +194,18 @@ func verifySchema(ctx context.Context, db schemaQuerier) error {
 			var defaultValue any
 			if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
 				_ = rows.Close()
-				return fmt.Errorf("%w: schema could not be read", ErrUnavailable)
+				return fault.Wrap(ErrUnavailable, "schema could not be read", err)
 			}
 			seen[name] = true
 		}
 		if err := rows.Err(); err != nil {
 			_ = rows.Close()
-			return fmt.Errorf("%w: schema could not be read", ErrUnavailable)
+			return fault.Wrap(ErrUnavailable, "schema could not be read", err)
 		}
 		_ = rows.Close()
 		for _, column := range columns {
 			if !seen[column] {
-				return fmt.Errorf("%w: required table or column is missing", ErrSchema)
+				return fault.Wrap(ErrSchema, "required table or column is missing", errors.New(table+"."+column))
 			}
 		}
 	}
@@ -237,7 +241,7 @@ func (s *Store) GetLatestSync(ctx context.Context) (*SyncRun, error) {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("%w: latest sync could not be read", ErrUnavailable)
+		return nil, fault.Wrap(ErrUnavailable, "latest sync could not be read", err)
 	}
 	if finishedAt.Valid {
 		run.FinishedAt = &finishedAt.String
@@ -258,7 +262,7 @@ func (s *Store) GetDashboardRevision(ctx context.Context) (int64, error) {
 		return 0, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("%w: revision could not be read", ErrUnavailable)
+		return 0, fault.Wrap(ErrUnavailable, "revision could not be read", err)
 	}
 	return parseRevision(value), nil
 }

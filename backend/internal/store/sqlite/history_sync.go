@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/source/history"
 )
 
@@ -22,7 +23,7 @@ func (s *Store) SyncState(ctx context.Context, source, account string) (history.
 		return state, nil
 	}
 	if err != nil {
-		return state, ErrUnavailable
+		return state, fault.Wrap(ErrUnavailable, "", err)
 	}
 	state.Found, state.CursorID, state.CursorTime = true, cursorID.String, cursorTime.String
 	if metadata.Valid {

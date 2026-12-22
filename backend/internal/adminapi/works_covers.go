@@ -19,6 +19,7 @@ func (a *api) worksCovers(w http.ResponseWriter, r *http.Request) {
 	now := a.Now()
 	report, err := a.Store.WorkCoverReport(r.Context(), *a.Works, now)
 	if err != nil {
+		httpx.LogFailure("request failed: works_covers_failed", err)
 		httpx.WriteCode(w, http.StatusInternalServerError, "works_covers_failed")
 		return
 	}

@@ -4,9 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"strings"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	xsource "github.com/yexca/kano-navi/backend/internal/source/x"
 )
 
@@ -31,7 +31,7 @@ import (
 //
 // Each statement touches only rows still in the old shape.
 func backfillPostUpstreamState(ctx context.Context, tx *sql.Tx, now string) error {
-	fail := func() error { return fmt.Errorf("%w: post upstream state backfill failed", ErrSchema) }
+	fail := func(cause error) error { return fault.Wrap(ErrSchema, "post upstream state backfill failed", cause) }
 	const record = `json_valid(raw_json) AND json_extract(raw_json,'$.import.reconcile') IS NOT NULL`
 	const outcome = `json_extract(raw_json,'$.import.reconcile.outcome')`
 	shownKinds := "'" + xsource.StatusTopLevel + "','" + xsource.StatusSelfReply + "'"
@@ -51,20 +51,20 @@ func backfillPostUpstreamState(ctx context.Context, tx *sql.Tx, now string) erro
 		{`UPDATE posts SET upstream_kind=? WHERE source='x' AND upstream_kind IS NULL AND json_valid(raw_json) AND json_extract(raw_json,'$.archive.origin')=?`, []any{xsource.StatusTopLevel, xsource.ArchiveOrigin}},
 	} {
 		if _, err := tx.ExecContext(ctx, step.query, step.args...); err != nil {
-			return fail()
+			return fail(err)
 		}
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT id, COALESCE(account_handle,''), raw_json FROM posts
 		WHERE source='x' AND upstream_kind IS NULL AND json_valid(raw_json) AND json_type(raw_json)='object'`)
 	if err != nil {
-		return fail()
+		return fail(err)
 	}
 	told := map[string]string{}
 	for rows.Next() {
 		var id, account, raw string
 		if err = rows.Scan(&id, &account, &raw); err != nil {
 			rows.Close()
-			return fail()
+			return fail(err)
 		}
 		var payload map[string]any
 		if account == "" || json.Unmarshal([]byte(raw), &payload) != nil {
@@ -77,11 +77,11 @@ func backfillPostUpstreamState(ctx context.Context, tx *sql.Tx, now string) erro
 	err = rows.Err()
 	rows.Close()
 	if err != nil {
-		return fail()
+		return fail(err)
 	}
 	for id, kind := range told {
 		if _, err = tx.ExecContext(ctx, `UPDATE posts SET upstream_kind=? WHERE id=?`, kind, id); err != nil {
-			return fail()
+			return fail(err)
 		}
 	}
 	return nil

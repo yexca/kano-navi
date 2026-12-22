@@ -147,12 +147,12 @@ func (a *Admin) response(ctx context.Context, settings Settings) (settingsRespon
 func (a *Admin) get(w http.ResponseWriter, r *http.Request) {
 	settings, err := a.service.Settings(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "alert_settings_unavailable")
+		httpx.Unavailable(w, "alert_settings_unavailable", err)
 		return
 	}
 	out, err := a.response(r.Context(), settings)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
@@ -204,7 +204,7 @@ func (a *Admin) put(w http.ResponseWriter, r *http.Request) {
 	default:
 		out, err := a.response(r.Context(), settings)
 		if err != nil {
-			httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+			httpx.DatabaseUnavailable(w, err)
 			return
 		}
 		httpx.WriteJSON(w, http.StatusOK, out)
@@ -303,7 +303,7 @@ func (a *Admin) apply(ctx context.Context, body map[string]json.RawMessage) (Set
 func (a *Admin) deliveries(w http.ResponseWriter, r *http.Request) {
 	items, err := listDeliveries(r.Context(), a.service.store.DB(), deliveryPage)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"deliveries": items})
@@ -324,7 +324,7 @@ func (a *Admin) testChannel(w http.ResponseWriter, r *http.Request) {
 	}
 	settings, err := a.service.Settings(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "alert_settings_unavailable")
+		httpx.Unavailable(w, "alert_settings_unavailable", err)
 		return
 	}
 	for _, channel := range settings.Channels {
@@ -347,7 +347,7 @@ func (a *Admin) testChannel(w http.ResponseWriter, r *http.Request) {
 func (a *Admin) testHeartbeat(w http.ResponseWriter, r *http.Request) {
 	settings, err := a.service.Settings(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "alert_settings_unavailable")
+		httpx.Unavailable(w, "alert_settings_unavailable", err)
 		return
 	}
 	heartbeat := settings.Heartbeat
@@ -380,12 +380,12 @@ func (a *Admin) acknowledge(on bool) http.HandlerFunc {
 		}
 		settings, err := a.service.Settings(r.Context())
 		if err != nil {
-			httpx.WriteCode(w, http.StatusServiceUnavailable, "alert_settings_unavailable")
+			httpx.Unavailable(w, "alert_settings_unavailable", err)
 			return
 		}
 		found, err := acknowledge(r.Context(), a.service.store.DB(), id, on, a.service.now())
 		if err != nil {
-			httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+			httpx.DatabaseUnavailable(w, err)
 			return
 		}
 		if !found {
@@ -394,7 +394,7 @@ func (a *Admin) acknowledge(on bool) http.HandlerFunc {
 		}
 		out, err := a.response(r.Context(), settings)
 		if err != nil {
-			httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+			httpx.DatabaseUnavailable(w, err)
 			return
 		}
 		httpx.WriteJSON(w, http.StatusOK, out)

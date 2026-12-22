@@ -411,20 +411,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.post-note-missing {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 4px;
-  color: var(--soft);
-  font-size: 11px;
-}
-
-.post-note-missing svg {
-  width: 18px;
-  height: 18px;
-}
-
 .post-engagement {
   display: flex;
   gap: 14px;

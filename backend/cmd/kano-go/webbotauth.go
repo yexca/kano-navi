@@ -16,7 +16,7 @@ func runWebBotAuthKey(args []string, out io.Writer) int {
 	}
 	key, err := webbotauth.GenerateKey(nil)
 	if err != nil {
-		return fail("key could not be generated", 1)
+		return failWith("key could not be generated", err, 1)
 	}
 	fmt.Fprintf(out, "%s=%s\n# keyid (RFC 7638 JWK thumbprint): %s\n", webbotauth.EnvKey, key.Seed(), key.Thumbprint())
 	return 0

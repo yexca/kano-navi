@@ -617,6 +617,8 @@ CREATE INDEX posts_deleted_idx ON posts (id) WHERE deleted_at IS NOT NULL;
 
 CREATE INDEX posts_instant_idx ON posts (julianday(published_at) DESC, id);
 
+CREATE INDEX posts_refresh_requested_idx ON posts (refresh_requested_at, id) WHERE refresh_requested_at IS NOT NULL;
+
 CREATE INDEX posts_reply_to_idx
     ON posts (reply_to_status_id)
     WHERE reply_to_status_id IS NOT NULL;

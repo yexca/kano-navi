@@ -142,7 +142,7 @@ func (h *Handler) servePostRead(w http.ResponseWriter, r *http.Request, request 
 	}
 	switch {
 	case errors.Is(err, errPostReadEncoding), errors.Is(err, errPostReadAbandoned):
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error"}, "")
+		writeInternalError(w, err)
 	case err != nil:
 		writeArchiveError(w, err)
 	default:

@@ -10,7 +10,6 @@ import {
   ChevronUp,
   Clock3,
   History,
-  ImageOff,
   Play,
   Radio,
 } from "lucide-react"
@@ -25,6 +24,7 @@ import {
   type ReactNode,
 } from "react"
 
+import { FallbackImage } from "@/components/fallback-image"
 import { EmptyNote, Placeholder, SectionTitle } from "@/site/site-shell"
 import { ExternalLink, followCardLink } from "@/site/links"
 import {
@@ -60,6 +60,7 @@ import {
 import { mediaSrcSet } from "@/lib/media"
 import { ArchiveMore, ArchiveState } from "./archive-dialog"
 import { EventTagIcon, VideoAvailabilityChip, VideoTagChip } from "./event-tag"
+import { MissingMedia } from "./media-image"
 import { PlatformBadge, PlatformLinks } from "./platform-links"
 import { TranslatedHeading, TranslatedTitle } from "./translated-title"
 
@@ -92,20 +93,14 @@ function Thumb({
   const closed = videoIsGone(video) && !links.length
   return (
     <span className={`video-thumb${closed ? " is-closed" : ""}`}>
-      {url ? (
-        <img
-          src={url}
-          srcSet={mediaSrcSet(url)}
-          sizes={sizes}
-          alt=""
-          loading="lazy"
-        />
-      ) : (
-        <span className="video-thumb-missing">
-          <ImageOff aria-hidden="true" />
-          <span>{t("media.unavailable")}</span>
-        </span>
-      )}
+      <FallbackImage
+        src={url}
+        srcSet={mediaSrcSet(url)}
+        sizes={sizes}
+        alt=""
+        loading="lazy"
+        fallback={<MissingMedia t={t} />}
+      />
       <PlatformBadge
         platforms={videoPlatforms(video, links)}
         members={video.availability === "members"}

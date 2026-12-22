@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	xsource "github.com/yexca/kano-navi/backend/internal/source/x"
 )
 
@@ -63,7 +64,7 @@ func backfillXMedia(ctx context.Context, tx *sql.Tx) error {
 		return err
 	}
 	if err := backfillVideoLinks(ctx, tx); err != nil {
-		return fmt.Errorf("%w: video link backfill failed", ErrSchema)
+		return fault.Wrap(ErrSchema, "video link backfill failed", err)
 	}
 	return nil
 }

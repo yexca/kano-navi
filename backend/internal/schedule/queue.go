@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/yexca/kano-navi/backend/internal/digest"
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/jsvalue"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
@@ -747,7 +748,7 @@ func (e *Extractor) PreviewQueue(ctx context.Context) (QueuePreview, error) {
 	now := e.now()
 	scan, err := e.buildQueue(ctx)
 	if err != nil {
-		return QueuePreview{}, previewError(ctx)
+		return QueuePreview{}, previewError(ctx, err)
 	}
 	out := QueuePreview{
 		GeneratedAt: sqlite.ISOTime(now), Disabled: scan.disabled,
@@ -759,7 +760,7 @@ func (e *Extractor) PreviewQueue(ctx context.Context) (QueuePreview, error) {
 	targets := e.memoTargets(ctx)
 	reads, err := loadTableReads(ctx, e.db, e.mediaRoot(), scan.states, nil)
 	if err != nil {
-		return QueuePreview{}, previewError(ctx)
+		return QueuePreview{}, previewError(ctx, err)
 	}
 	var nextBackoff time.Time
 	tally := func(decided decision) {
@@ -791,12 +792,12 @@ func (e *Extractor) PreviewQueue(ctx context.Context) (QueuePreview, error) {
 		return result, nil
 	})
 	if err != nil {
-		return QueuePreview{}, previewError(ctx)
+		return QueuePreview{}, previewError(ctx, err)
 	}
 	for _, item := range scan.queue[next:] {
 		_, decided, err := judged(item)
 		if err != nil {
-			return QueuePreview{}, previewError(ctx)
+			return QueuePreview{}, previewError(ctx, err)
 		}
 		tally(decided)
 		if decided.result().takesSlot() {
@@ -810,11 +811,11 @@ func (e *Extractor) PreviewQueue(ctx context.Context) (QueuePreview, error) {
 	return out, nil
 }
 
-func previewError(ctx context.Context) error {
+func previewError(ctx context.Context, cause error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return ErrStore
+	return fault.Wrap(ErrStore, "", cause)
 }
 
 func previewEntry(item candidate, input candidateInput, decided decision) QueueEntry {

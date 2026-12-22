@@ -56,16 +56,19 @@ wording (including `raw_json.search_text`) and applies the existing text/image
 and manual-review gates. The index is non-unique because multiple stored records
 can share a source URL.
 
-Startup also additively creates three partial post indexes:
+Startup also additively creates four partial post indexes:
 `posts_account_instant_idx` on
 `posts(lower(COALESCE(account_handle, '')), julianday(published_at) DESC, id)`
 over the own posts the public pages show (see
 [Post visibility](posts.md#post-visibility)), which lists the accounts and
 each account's newest posts; `posts_bilibili_account_idx` on
 `posts(account_handle)` over the Bilibili posts, which lists the Bilibili
-accounts; and `posts_reply_to_idx` on `posts(reply_to_status_id)` where
-`reply_to_status_id IS NOT NULL` for reply-parent lookups. Startup backfills
-`posts.reply_to_status_id`, `posts.reply_to_handle` and `posts.conversation_id`
+accounts; `posts_reply_to_idx` on `posts(reply_to_status_id)` where
+`reply_to_status_id IS NOT NULL` for reply-parent lookups; and
+`posts_refresh_requested_idx` on `posts(refresh_requested_at, id)` where
+`refresh_requested_at IS NOT NULL`, which holds only the open refresh
+requests, for the overview's count, the refresh queue and the X step. Startup
+backfills `posts.reply_to_status_id`, `posts.reply_to_handle` and `posts.conversation_id`
 from stored X `raw_json` once (`x_reply_fields_backfilled`), fills missing
 `x_reposts.reposted_at` from `retweet_id` Snowflake timestamps or
 `first_seen_at`, and links stored reposted `x_statuses` media once
@@ -74,6 +77,36 @@ differs from the schema's (`redefinedIndexes` in
 `backend/internal/store/sqlite/post_visibility_upgrade.go`) is dropped and
 created again, and a stored post index the schema does not define
 (`retiredIndexes` in the same file) is dropped.
+
+### Backup before an Upgrade
+
+`OpenStandalone` backs up an existing snapshot before it upgrades it
+(`upgrade_backup.go`), outside the upgrade's transaction, in which `VACUUM`
+cannot run. `needsUpgrade` compares the stored schema with the embedded one
+and counts as an upgrade:
+
+- a table, column or index that startup adds, a redefined index, a retired
+  index, and an `events` table without `starts_on`;
+- a workflow table, column or index that `migrateWorkflowSchema` adds, and an
+  older workflow version;
+- the one-time rewrites of the operator's model queues: rows of the
+  per-stage routes, and targets without a model before
+  `llm_default_model_retired`.
+
+Seeding and the backfills that run on every start do not count, since they
+repair synchronized rows under an unchanged schema. A one-time rewrite of
+operator data that comes without a schema change belongs in `needsUpgrade`.
+After an upgrade `needsUpgrade` must report nothing, or every start would make
+a backup.
+
+A failed backup refuses the upgrade (`ErrUpgradeBackup`). When an upgrade
+fails and is rolled back, the next start reuses the newest backup if neither
+the database file nor its WAL changed since and both hold the same schema
+version and dashboard revision, so a restarting container does not push out
+older backups. The operator's side is in
+[Backup and recovery](../../operations/database.md#backup-and-recovery).
+
+### Schema Ownership
 
 backend/internal/store/sqlite owns the schema (`bootstrap.sql`), the
 additive upgrade behavior (`schema_upgrade.go`) and the workflow tables

@@ -5,11 +5,12 @@ import (
 	"database/sql"
 	_ "embed"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // Canonical fresh schema and public static seeds are compiled into the binary.
@@ -35,19 +36,19 @@ func openInitialized(filename string, adminWrites, workflowWrites, upgrade bool)
 	}
 	abs, err := filepath.Abs(filename)
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	if info, e := os.Stat(abs); e == nil && !info.Mode().IsRegular() {
 		return nil, ErrUnavailable
 	} else if e != nil && !os.IsNotExist(e) {
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", e)
 	}
 	if err = os.MkdirAll(filepath.Dir(abs), 0755); err != nil {
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	db, err := sql.Open("sqlite", "file:"+abs+"?mode=rwc&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
@@ -61,16 +62,16 @@ func openInitialized(filename string, adminWrites, workflowWrites, upgrade bool)
 	defer cancel()
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	var tables int
-	if tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`).Scan(&tables) != nil {
-		return nil, ErrSchema
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`).Scan(&tables); err != nil {
+		return nil, fault.Wrap(ErrSchema, "", err)
 	}
 	if tables == 0 {
 		if _, err = tx.ExecContext(ctx, bootstrapSchema); err != nil {
-			return nil, fmt.Errorf("%w: fresh schema could not be created", ErrSchema)
+			return nil, fault.Wrap(ErrSchema, "fresh schema could not be created", err)
 		}
 	} else {
 		// The site owner applies additive upgrades first; every other opener
@@ -85,10 +86,10 @@ func openInitialized(filename string, adminWrites, workflowWrites, upgrade bool)
 		}
 	}
 	if err = seedStatic(ctx, tx, false); err != nil {
-		return nil, ErrSchema
+		return nil, fault.Wrap(ErrSchema, "", err)
 	}
-	if tx.Commit() != nil {
-		return nil, ErrUnavailable
+	if err := tx.Commit(); err != nil {
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	if err = migrateWorkflowSchema(ctx, db); err != nil {
 		return nil, err
@@ -112,8 +113,8 @@ func seedStatic(ctx context.Context, tx *sql.Tx, overwrite bool) error {
 		Timeline  []map[string]any `json:"timeline"`
 		Resources []map[string]any `json:"resources"`
 	}
-	if json.Unmarshal(publicStaticSeed, &data) != nil {
-		return ErrSchema
+	if err := json.Unmarshal(publicStaticSeed, &data); err != nil {
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	p := data.Profile
 	profileSQL, timelineSQL, resourceSQL := `INSERT OR IGNORE INTO profiles(id,display_name,romanized_name,bio,avatar_url,banner_url,x_url,youtube_url,updated_at,raw_json) VALUES(?,?,?,?,?,?,?,?,?,NULL)`,
@@ -156,19 +157,19 @@ func (s *Store) SeedStatic(ctx context.Context, overwrite bool) error {
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ErrUnavailable
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	if err = seedStatic(ctx, tx, overwrite); err != nil {
-		return ErrSchema
+		return fault.Wrap(ErrSchema, "", err)
 	}
 	if overwrite {
 		if err = bumpRevision(ctx, tx, workflowTime(time.Now())); err != nil {
-			return ErrUnavailable
+			return fault.Wrap(ErrUnavailable, "", err)
 		}
 	}
-	if tx.Commit() != nil {
-		return ErrUnavailable
+	if err := tx.Commit(); err != nil {
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	return nil
 }
@@ -182,7 +183,7 @@ func (s *Store) SnapshotCounts(ctx context.Context) (map[string]int, error) {
 	for _, table := range []string{"profiles", "posts", "events", "videos", "focus", "timeline", "resources", "assets", "media_assets", "media_links"} {
 		var count int
 		if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table).Scan(&count); err != nil {
-			return nil, ErrSchema
+			return nil, fault.Wrap(ErrSchema, "", err)
 		}
 		counts[table] = count
 	}

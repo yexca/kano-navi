@@ -34,14 +34,18 @@ pages are authoritative, the archives are curated by hand, some translations
 are AI-generated, third-party content belongs to its rights holders, and the
 code license. The About page shows the same notice.
 
-- **Languages:** English, Japanese, and Simplified Chinese. The language
+- **Languages:** English, Japanese, and Simplified Chinese. The interface
+  starts in the first of your browser's languages that is one of these, or in
+  English when none is, until you pick one. The language
   menu sets the interface language and, separately, the content language:
   the language of video and schedule titles, posts, and LINE BLOG
   translations. Content follows the interface until you pick another
   language; Japanese content shows Japanese wording as written and other
   wording, such as a Chinese bilibili post, translated. Both choices are
   remembered on this device.
-- **Themes:** light and dark, following your system until you pick one.
+- **Themes:** light and dark, following your system, also while a page is
+  open, until you pick one. Your pick is remembered on this device, and the
+  browser's own bars take its colour where the browser supports it.
 - **Layouts:** every page works on phones, tablets, and desktops.
 - **Mainland China server site:** when one is available, visitors who appear
   to be in mainland China see a notice offering it once per visit, and the
@@ -59,7 +63,7 @@ builds are unsigned. Cards then credit
 the people who have contributed to the project, the sources of the LINE BLOG archive, the help behind the
 Works page, and the provider of the mainland China server site. The page
 lists the AI models and technologies that built the site, with the less
-used models behind a "+4" button, and states the license.
+used models behind a "+" button, and states the license.
 
 ## Freshness and Sources
 

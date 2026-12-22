@@ -18,6 +18,7 @@ import (
 	"github.com/yexca/kano-navi/backend/internal/alerts"
 	"github.com/yexca/kano-navi/backend/internal/config"
 	"github.com/yexca/kano-navi/backend/internal/contentadmin"
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/httpapi"
 	"github.com/yexca/kano-navi/backend/internal/httpx"
 	"github.com/yexca/kano-navi/backend/internal/jobs"
@@ -50,17 +51,26 @@ func fail(message string, code int) int {
 	return code
 }
 
+// failWith is fail with the reason err gives, without the credentials, query
+// strings and directories it may name.
+func failWith(message string, err error, code int) int {
+	if reason := fault.Describe(err); reason != "" {
+		message += ": " + reason
+	}
+	return fail(message, code)
+}
+
 // runStandalone serves the whole site from this process: public reads, the
 // operator console, workflows and timers, MCP and the built frontend.
 // Credentials are validated before the runtime database is opened or created.
 func runStandalone(cfg config.Config) int {
 	adminConfig, err := adminauth.ResolveEnv()
 	if err != nil {
-		return fail("invalid admin configuration", 2)
+		return failWith("invalid admin configuration", err, 2)
 	}
 	auth, err := adminauth.New(adminConfig)
 	if err != nil {
-		return fail("invalid admin configuration", 2)
+		return failWith("invalid admin configuration", err, 2)
 	}
 	secretsKey := strings.TrimSpace(os.Getenv("LLM_SECRETS_KEY"))
 	if secretsKey == "" {
@@ -72,18 +82,21 @@ func runStandalone(cfg config.Config) int {
 	}
 	store, err := sqlite.OpenStandalone(cfg.DatabasePath)
 	if err != nil {
-		return fail("database unavailable", 1)
+		return databaseFailure(err)
 	}
 	defer store.Close()
+	if backup := store.UpgradeBackup(); backup != "" {
+		fmt.Fprintf(os.Stderr, "kano-go: the database schema was upgraded; %s beside the database holds it from before the upgrade, without media\n", backup)
+	}
 	// Read bounds once set in the environment become stored sync settings on
 	// the first start that sees them; /admin owns them from then on.
 	if err = store.ImportSyncSettings(context.Background(), os.Getenv); err != nil {
-		return fail("sync settings unavailable", 1)
+		return failWith("sync settings unavailable", err, 1)
 	}
 	// Stage flags an earlier release saved become one of the Detection page's
 	// two modes on the first start.
 	if err = llmadmin.SettleDetectionMode(context.Background(), store, os.LookupEnv); err != nil {
-		return fail("detection settings unavailable", 1)
+		return failWith("detection settings unavailable", err, 1)
 	}
 
 	// The Web Bot Auth key is managed in /admin unless WEB_BOT_AUTH_KEY
@@ -91,14 +104,14 @@ func runStandalone(cfg config.Config) int {
 	signing := webbotauth.NewHolder()
 	keyAdmin := keyadmin.New(store, signing, secretsKey, envKey, cfg.PublicOrigin)
 	if err = keyAdmin.Load(context.Background()); err != nil {
-		return fail("Web Bot Auth settings unavailable", 1)
+		return failWith("Web Bot Auth settings unavailable", err, 1)
 	}
 	// A one-time code bound in the console joins the password unless
 	// ADMIN_TOTP_SECRET provides one; a stored one that cannot be opened
 	// refuses startup.
 	totp := totpadmin.New(store, secretsKey, auth)
 	if err = totp.Load(context.Background()); err != nil {
-		return fail(err.Error(), 2)
+		return fail(fault.Describe(err), 2)
 	}
 	run := newPipeline(store, secretsKey, signing)
 	// The variants step and the Site page's copies status read the archives
@@ -108,18 +121,18 @@ func runStandalone(cfg config.Config) int {
 	queue := &workflow.Queue{Store: store, Executor: run.executor}
 	defer queue.Close()
 	if err = queue.Recover(context.Background()); err != nil {
-		return fail("workflow recovery unavailable", 1)
+		return failWith("workflow recovery unavailable", err, 1)
 	}
 	queue.StartRecovery()
 	// A Bilibili interval below a raised floor is raised before the first
 	// tick.
 	floor := int(run.steps.Bilibili.Options.MinInterval / time.Minute)
 	if err = store.PrepareSourceSchedules(context.Background(), floor, time.Now()); err != nil {
-		return fail("source schedules unavailable", 1)
+		return failWith("source schedules unavailable", err, 1)
 	}
 	// An account named in X_HANDLES is an own account only.
 	if err = store.SettleXRelatedRoles(context.Background(), run.xOptions.Handles); err != nil {
-		return fail("related accounts unavailable", 1)
+		return failWith("related accounts unavailable", err, 1)
 	}
 	// Source schedules are started by this process only.
 	scheduler := &workflow.Scheduler{
@@ -154,7 +167,7 @@ func runStandalone(cfg config.Config) int {
 	push := websub.New(ytsource.OptionsFromEnv().ChannelID, run.proxies.Client(outboundproxy.AreaYoutube), youtubePushTrigger(manager))
 	pushAdmin := websub.NewAdmin(store, push, secretsKey, os.Getenv(stepSkipFlags["youtube"]) != "1")
 	if err = pushAdmin.Load(context.Background()); err != nil {
-		return fail("YouTube push settings unavailable", 1)
+		return failWith("YouTube push settings unavailable", err, 1)
 	}
 	// Alerts read local state once a minute and deliver through the notify
 	// proxy area; development mode records incidents without sending.
@@ -175,7 +188,7 @@ func runStandalone(cfg config.Config) int {
 			Scheduler: scheduler.Status,
 			// A timer the operator starts is submitted at once when the
 			// queue is free.
-			TickScheduler:  func(ctx context.Context) { _, _ = scheduler.Tick(ctx) },
+			TickScheduler:  scheduler.TickNow,
 			YoutubePush:    pushAdmin.Status,
 			LiveProbe:      probe.Status,
 			RunPruner:      pruner.Status,
@@ -225,10 +238,10 @@ func runStandalone(cfg config.Config) int {
 		shutdown, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 		defer cancel()
 		if err := httpapi.Shutdown(shutdown, server); err != nil {
-			return fail("graceful shutdown failed", 1)
+			return failWith("graceful shutdown failed", err, 1)
 		}
-	case <-failed:
-		return fail("HTTP server stopped unexpectedly", 1)
+	case err = <-failed:
+		return failWith("HTTP server stopped unexpectedly", err, 1)
 	}
 	return 0
 }

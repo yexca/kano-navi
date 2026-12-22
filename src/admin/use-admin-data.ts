@@ -952,6 +952,7 @@ export function useResource<T>(load: () => Promise<T>, deps: unknown[]) {
   // ref, so a new closure each render is not a reason to load again.
   useEffect(() => {
     void reload()
+    // oxlint-disable-next-line react/exhaustive-deps -- deps are the caller's.
   }, [reload, revision, ...deps])
 
   // An unmounted view takes no late result.

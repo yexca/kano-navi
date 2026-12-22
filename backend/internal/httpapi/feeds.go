@@ -86,14 +86,14 @@ func (h *Handler) calendarFeed(w http.ResponseWriter, r *http.Request) {
 	}
 	revision, err := h.store.GetDashboardRevision(r.Context())
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database_unavailable"}, "")
+		writeUnavailable(w, err, "")
 		return
 	}
 	today, _ := japantime.ParseDate(japantime.Date(now))
 	events, err := h.calendarEvents(r, today)
 	if err != nil {
 		w.Header().Del("ETag")
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database_unavailable"}, "no-store")
+		writeUnavailable(w, err, "no-store")
 		return
 	}
 	// DTSTAMP is the start of today's Japan date, so the body changes only
@@ -203,7 +203,7 @@ func (h *Handler) atomFeed(w http.ResponseWriter, r *http.Request) {
 		body, err = feeds.Atom(page.Items, now, h.publicOrigin, locale)
 	}
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database_unavailable"}, "no-store")
+		writeUnavailable(w, err, "no-store")
 		return
 	}
 	// Besides the snapshot and the date, the clock decides when a

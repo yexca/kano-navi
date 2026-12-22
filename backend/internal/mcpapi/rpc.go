@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/yexca/kano-navi/backend/internal/buildinfo"
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 )
 
 const (
@@ -92,8 +93,10 @@ func transportError(code int, message string) []byte {
 // status with the response body. A nil body means "no content".
 func (h *handler) serve(r *http.Request, body any, controlAuthorized bool) (status int, payload []byte) {
 	defer func() {
-		if recover() != nil {
-			// Never surface the panic value: it may quote stored data.
+		if value := recover(); value != nil {
+			// The response never surfaces the panic value: it may quote
+			// stored data.
+			oplog.Failure("mcp request panicked", oplog.Recovered(value))
 			status = http.StatusInternalServerError
 			payload = transportError(codeInternalError, "MCP request failed")
 		}

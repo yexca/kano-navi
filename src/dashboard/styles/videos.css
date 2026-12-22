@@ -106,21 +106,6 @@
   transform: scale(1.04);
 }
 
-.video-thumb-missing {
-  display: grid;
-  height: 100%;
-  place-content: center;
-  justify-items: center;
-  gap: 4px;
-  color: var(--soft);
-  font-size: 11px;
-}
-
-.video-thumb-missing svg {
-  width: 18px;
-  height: 18px;
-}
-
 .video-thumb-badge {
   position: absolute;
   right: 8px;
@@ -528,6 +513,11 @@
 
 .video-row .video-thumb {
   border-radius: var(--radius-sm);
+}
+
+/* The marks in the corners leave no room for the words. */
+.video-row .media-missing > span {
+  display: none;
 }
 
 /* The play mark keeps the right corner, so the length takes the left. */

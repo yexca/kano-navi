@@ -16,6 +16,7 @@ routes are in the [Admin API](admin-api.md).
 kano-go serve        Serve the whole site (API, console, workflows, MCP, frontend)
 kano-go seed         Create the database if missing and add missing static records
 kano-go sync         Run one full synchronization and exit
+kano-go backup       Copy the database into a new file while the service runs
 kano-go responses    List capture metadata or export a captured source response
 kano-go migrate-llm  Seal OPENAI_API_KEY as the key of the openai-default provider
 kano-go variants     Make the resized copies of the LINE BLOG, Works and Journey images
@@ -26,9 +27,11 @@ kano-go healthcheck  Probe the local service and exit
 ```
 
 `serve`, `seed`, `sync` and `migrate-llm` read `.env` from the working
-directory; variables already in the environment win. `responses` opens the
-database read-only and does not read `.env`; its `-database` flag overrides
-`data/database/kano.sqlite`. The other database commands also accept
+directory; variables already in the environment win. `backup` and `responses`
+open the database read-only and do not read `.env`; their `-database` flag
+overrides `data/database/kano.sqlite`. `backup` takes the output file after its
+flags (see
+[Online database backup](../operations/database.md#online-database-backup)). The other database commands also accept
 `-database`, and
 `serve` also accepts `-static` (default `dist`) and `-listen` (default `PORT`,
 `7657`). `seed -overwrite` restores the shipped profile, timeline and resource
@@ -83,7 +86,9 @@ is occupied.
 2. A missing database is created from the embedded schema
    (`internal/store/sqlite/bootstrap.sql`) and public static seeds. Source
    snapshots, Featured data and providers start empty.
-3. An existing snapshot is upgraded in one transaction
+3. An existing snapshot whose schema is about to change is
+   [backed up](data-model/seeds-and-schema.md#backup-before-an-upgrade)
+   first, then upgraded in one transaction
    (`internal/store/sqlite/schema_upgrade.go`): missing tables, columns and
    indexes are added from the embedded schema, followed by the backfills
    (schedule periods, post account handles, focus video IDs, provider
@@ -100,8 +105,12 @@ is occupied.
    when something changed.
 6. The standalone service enables SQLite WAL, keeps one writer connection for
    operator and workflow mutations, and opens a four-connection read-only pool
-   for public projections. Read-only mode opens its own four-connection pool
-   without enabling WAL or creating sidecars.
+   for public projections and the reads other packages ask for often
+   (`Store.Reader`): the polled admin overview, run lists and details, the
+   live-status probe's state and the visitor-region settings. A pool read sees
+   the last committed state, so it neither waits for a write transaction nor
+   delays one. Read-only mode opens its own four-connection pool without
+   enabling WAL or creating sidecars.
 7. Interrupted workflow runs are recovered, a stored interval of either
    Bilibili timer below `BILIBILI_MIN_INTERVAL_MINUTES` is raised to it (see
    [Source schedules](workflows/source-schedules.md#the-workflows-table)), and the accounts
@@ -136,6 +145,8 @@ is occupied.
 | Built frontend and SPA fallback                | `internal/httpapi/static.go`                                    |
 | LINE BLOG archive for the public reads         | `internal/lineblog`                                             |
 | Japan time zone, dates and wall-clock parsing  | `internal/japantime`                                            |
+| Error causes and their redaction               | `internal/fault`                                                |
+| Failure log and panic guards                   | `internal/oplog`                                                |
 | JavaScript value semantics                     | `internal/jsvalue`                                              |
 | SHA-256 hex digests for stored IDs             | `internal/digest`                                               |
 
@@ -156,7 +167,8 @@ original JavaScript server: `internal/jsvalue` reproduces its `JSON.parse`,
 Packages call these instead of keeping their own copies.
 
 Responses stay stable and sanitized: `raw_json`, stack traces, credentials and
-absolute local paths never reach the browser. Ready runtime media is served
+absolute local paths never reach the browser; the causes of failures go to
+the [server log](server-log.md). Ready runtime media is served
 only through the opaque-ID `/media/:id` route; the recovered LINE BLOG files
 in `data/lineblog/` and the discography covers in `data/works/` are served by
 archive name through `/media/lineblog/:name` and `/media/works/:name` (see
@@ -226,6 +238,17 @@ as `kano-go serve` does, production by default, so without
 startup. Its `-enable-*` and `-initialize` flags are
 development test switches: they require `APP_MODE=development` and a
 disposable database.
+
+## Response Headers
+
+Every response carries `X-Content-Type-Options: nosniff`. `index.html`, for a
+page, the console or a missing path, also carries `X-Frame-Options: DENY` and
+the policy `pagePolicy` in `backend/internal/httpapi/static.go`: no other site
+frames the pages, and markup adds no plugin, base address or form that posts
+elsewhere. The policy limits no script, style, image or connection source,
+which depend on the CDN base and the inline theme script. Cached and archived
+media keep their own stricter policy (see
+[Media cache](media-cache/layout-and-model.md)).
 
 ## Text Transfer and Static Caching
 

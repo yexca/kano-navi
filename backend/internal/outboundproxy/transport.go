@@ -12,6 +12,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 const (
@@ -94,7 +96,7 @@ func (p *Pool) Config(ctx context.Context) (Config, error) {
 	if !p.loaded {
 		config, err := load(ctx, p.db, p.key)
 		if err != nil {
-			return Config{}, ErrUnavailable
+			return Config{}, fault.Wrap(ErrUnavailable, "", err)
 		}
 		p.config, p.loaded = config, true
 	}

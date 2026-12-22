@@ -24,7 +24,7 @@ type relatedAccountsBody struct {
 func (a *api) writeRelatedAccounts(w http.ResponseWriter, r *http.Request, accounts []sqlite.XRelatedAccount) {
 	status, err := a.Store.XRelatedStatuses(r.Context(), accounts)
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, relatedAccountsBody{Accounts: accounts, DefaultKeywords: sqlite.DefaultXRelatedKeywords, Status: status})
@@ -33,7 +33,7 @@ func (a *api) writeRelatedAccounts(w http.ResponseWriter, r *http.Request, accou
 func (a *api) relatedAccounts(w http.ResponseWriter, r *http.Request) {
 	accounts, err := a.Store.XRelatedAccounts(r.Context())
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	a.writeRelatedAccounts(w, r, accounts)
@@ -79,7 +79,7 @@ func (a *api) listXStatuses(w http.ResponseWriter, r *http.Request) {
 		Own:        a.XHandles,
 	})
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, page)
@@ -103,7 +103,7 @@ func (a *api) listBilibiliStatuses(w http.ResponseWriter, r *http.Request) {
 		Kind:     kind,
 	})
 	if err != nil {
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, page)
@@ -143,6 +143,6 @@ func writeXStatusError(w http.ResponseWriter, err error) {
 	case errors.Is(err, sqlite.ErrReadOnly):
 		httpx.ReadOnly(w)
 	default:
-		httpx.WriteCode(w, http.StatusServiceUnavailable, "database_unavailable")
+		httpx.DatabaseUnavailable(w, err)
 	}
 }

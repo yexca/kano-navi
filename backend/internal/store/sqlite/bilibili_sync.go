@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	bilisource "github.com/yexca/kano-navi/backend/internal/source/bilibili"
 )
 
@@ -91,7 +92,7 @@ func (s *Store) BilibiliState(ctx context.Context, account string) (bilisource.S
 		return bilisource.State{}, nil
 	}
 	if err != nil {
-		return bilisource.State{}, ErrUnavailable
+		return bilisource.State{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	var data bilibiliMetadata
 	_ = json.Unmarshal([]byte(meta), &data)
@@ -154,7 +155,7 @@ func (s *Store) BilibiliStatus(ctx context.Context, account string) (BilibiliSta
 	}
 	out := BilibiliStatus{Account: account}
 	if err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM videos WHERE source='bilibili'`).Scan(&out.Videos); err != nil {
-		return BilibiliStatus{}, ErrUnavailable
+		return BilibiliStatus{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	optional := func(value string) *string {
 		if value == "" {
@@ -165,7 +166,7 @@ func (s *Store) BilibiliStatus(ctx context.Context, account string) (BilibiliSta
 	out.LastAttemptAt, out.LastSuccessAt = optional(formatInstant(state.LastAttemptAt)), optional(formatInstant(state.LastSuccessAt))
 	out.BlockedUntil, out.LastError = optional(formatInstant(state.BlockedUntil)), optional(state.LastError)
 	if err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM posts WHERE source='bilibili'`).Scan(&out.Dynamics.Posts); err != nil {
-		return BilibiliStatus{}, ErrUnavailable
+		return BilibiliStatus{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	out.Dynamics.LastAttemptAt, out.Dynamics.LastSuccessAt = optional(formatInstant(state.Dynamics.LastAttemptAt)), optional(formatInstant(state.Dynamics.LastSuccessAt))
 	out.Dynamics.LastError = optional(state.Dynamics.LastError)

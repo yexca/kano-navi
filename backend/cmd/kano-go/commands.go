@@ -18,6 +18,7 @@ import (
 	"github.com/yexca/kano-navi/backend/internal/dotenv"
 	"github.com/yexca/kano-navi/backend/internal/jobs"
 	"github.com/yexca/kano-navi/backend/internal/llmadmin"
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 	"github.com/yexca/kano-navi/backend/internal/webbotauth"
 	"github.com/yexca/kano-navi/backend/internal/webbotauth/keyadmin"
@@ -28,7 +29,7 @@ import (
 // database. Like the service it reads .env, with the environment winning.
 func runCommand(command string, args []string) int {
 	if err := dotenv.Load(".env"); err != nil {
-		return fail("environment file could not be read", 2)
+		return failWith("environment file could not be read", err, 2)
 	}
 	flags := flag.NewFlagSet("kano-go "+command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
@@ -66,14 +67,14 @@ func runResponses(args []string) int {
 		}
 		store, err := sqlite.OpenReadOnly(*database)
 		if err != nil {
-			return fail("database unavailable", 1)
+			return failWith("database unavailable", err, 1)
 		}
 		defer store.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		items, err := store.ListSourceResponseCaptures(ctx, *source, *limit)
 		if err != nil {
-			return fail("response captures unavailable", 1)
+			return failWith("response captures unavailable", err, 1)
 		}
 		fmt.Println("id\tcaptured_at\tsource\tmethod\tstatus\tcontent_type\tbytes\ttruncated\tsha256\tendpoint")
 		for _, item := range items {
@@ -93,7 +94,7 @@ func runResponses(args []string) int {
 		}
 		store, err := sqlite.OpenReadOnly(*database)
 		if err != nil {
-			return fail("database unavailable", 1)
+			return failWith("database unavailable", err, 1)
 		}
 		defer store.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -103,10 +104,10 @@ func runResponses(args []string) int {
 			if errors.Is(err, sqlite.ErrWorkflowNotFound) {
 				return fail("response capture not found", 1)
 			}
-			return fail("response capture unavailable", 1)
+			return failWith("response capture unavailable", err, 1)
 		}
 		if _, err = os.Stdout.Write(item.Body); err != nil {
-			return fail("response body could not be written", 1)
+			return failWith("response body could not be written", err, 1)
 		}
 		if item.Truncated {
 			fmt.Fprintln(os.Stderr, "kano-go: exported capture is truncated")
@@ -123,17 +124,17 @@ func runResponses(args []string) int {
 func runSeed(database string, overwrite bool) int {
 	store, err := sqlite.OpenStandalone(database)
 	if err != nil {
-		return fail("database unavailable", 1)
+		return databaseFailure(err)
 	}
 	defer store.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err = store.SeedStatic(ctx, overwrite); err != nil {
-		return fail("static records could not be seeded", 1)
+		return failWith("static records could not be seeded", err, 1)
 	}
 	counts, err := store.SnapshotCounts(ctx)
 	if err != nil {
-		return fail("database unavailable", 1)
+		return failWith("database unavailable", err, 1)
 	}
 	encoded, _ := json.Marshal(counts)
 	fmt.Println("Seeded " + database)
@@ -151,7 +152,7 @@ func runSync(database string) int {
 	}
 	origin, err := config.PublicOrigin(os.Getenv("PUBLIC_ORIGIN"))
 	if err != nil {
-		return fail("invalid configuration", 2)
+		return failWith("invalid configuration", err, 2)
 	}
 	envKey, err := webbotauth.KeyFromEnv(os.Getenv)
 	if err != nil {
@@ -159,12 +160,12 @@ func runSync(database string) int {
 	}
 	store, err := sqlite.OpenStandalone(database)
 	if err != nil {
-		return fail("database unavailable", 1)
+		return databaseFailure(err)
 	}
 	defer store.Close()
 	signing := webbotauth.NewHolder()
 	if err = keyadmin.New(store, signing, secretsKey, envKey, origin).Load(context.Background()); err != nil {
-		return fail("Web Bot Auth settings unavailable", 1)
+		return failWith("Web Bot Auth settings unavailable", err, 1)
 	}
 	run := newPipeline(store, secretsKey, signing)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -176,12 +177,14 @@ func runSync(database string) int {
 		return fail("another synchronization is already running", 1)
 	}
 	if err != nil {
-		return fail("synchronization could not be started", 1)
+		return failWith("synchronization could not be started", err, 1)
 	}
-	_ = store.LabelSyncRun(ctx, reserved.ID, "manual", "cli")
+	if err = store.LabelSyncRun(ctx, reserved.ID, "manual", "cli"); err != nil {
+		oplog.Failure("workflow run history label not saved", err, "run", reserved.ID)
+	}
 	finished, err := run.executor.ExecuteRun(ctx, reserved)
 	if err != nil || finished == nil {
-		return fail("synchronization stopped before it finished", 1)
+		return failWith("synchronization stopped before it finished", err, 1)
 	}
 	for _, step := range finished.Steps {
 		fmt.Printf("%s: %s\n", step.StepID, step.Status)
@@ -209,7 +212,7 @@ func runMigrateLLM(database string, force bool) int {
 	}
 	store, err := sqlite.OpenStandalone(database)
 	if err != nil {
-		return fail("database unavailable", 1)
+		return databaseFailure(err)
 	}
 	defer store.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -219,7 +222,7 @@ func runMigrateLLM(database string, force bool) int {
 	case errors.Is(err, llmadmin.ErrMigrationProviderMissing), errors.Is(err, llmadmin.ErrMigrationKeyExists), errors.Is(err, llmadmin.ErrMigrationUnverified):
 		return fail(err.Error(), 1)
 	case err != nil:
-		return fail("provider key could not be stored", 1)
+		return failWith("provider key could not be stored", err, 1)
 	}
 	fmt.Println("Stored the OpenAI provider key in SQLite for " + llmadmin.LegacyProviderID + ". Remove OPENAI_API_KEY from the runtime environment after verification.")
 	return 0

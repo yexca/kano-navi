@@ -441,11 +441,13 @@ export function BilibiliLoginPanel({
   if (unreadable)
     items.push([
       t("admin.bilibili.login.stored"),
+      // oxlint-disable-next-line react/jsx-key -- a label and value pair, not a list.
       <Badge tone="danger">{t("admin.bilibili.login.unreadable")}</Badge>,
     ])
   if (stored && status.loginRefreshError)
     items.push([
       t("admin.bilibili.login.refreshError"),
+      // oxlint-disable-next-line react/jsx-key -- a label and value pair, not a list.
       <ErrorText code={status.loginRefreshError} />,
     ])
   const close = () => setDialog("")

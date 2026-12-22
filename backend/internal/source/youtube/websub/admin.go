@@ -198,7 +198,7 @@ func (a *Admin) update(w http.ResponseWriter, r *http.Request) {
 	}
 	if secret == "" {
 		if secret, err = newSecret(); err != nil {
-			httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+			httpx.InternalError(w, err)
 			return
 		}
 	}
@@ -212,7 +212,7 @@ func (a *Admin) rotate(w http.ResponseWriter, r *http.Request) {
 	enabled, callback, _ := a.service.settings()
 	secret, err := newSecret()
 	if err != nil {
-		httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+		httpx.InternalError(w, err)
 		return
 	}
 	a.apply(w, r.Context(), enabled, callback, secret)
@@ -224,7 +224,7 @@ func (a *Admin) apply(w http.ResponseWriter, ctx context.Context, enabled bool, 
 			httpx.WriteCode(w, http.StatusServiceUnavailable, "secrets_key_unavailable")
 			return
 		}
-		httpx.WriteCode(w, http.StatusInternalServerError, "internal_error")
+		httpx.InternalError(w, err)
 		return
 	}
 	if a.service.Configure(enabled, callback, secret) != nil {

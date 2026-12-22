@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/yexca/kano-navi/backend/internal/config"
 	"time"
 )
 
@@ -132,6 +134,11 @@ func TestStaticSiteServesBuildWithFallbackAndContainment(t *testing.T) {
 		if w.Code != want.status || w.Header().Get("Content-Type") != want.contentType || w.Header().Get("Cache-Control") != want.cache || !strings.Contains(w.Body.String(), want.body) {
 			t.Fatalf("%s => %d %q %q %q", path, w.Code, w.Header().Get("Content-Type"), w.Header().Get("Cache-Control"), w.Body.String())
 		}
+		// Every page, a missing one included, refuses to be framed.
+		html := strings.HasPrefix(want.contentType, "text/html")
+		if framed := !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") || w.Header().Get("X-Frame-Options") != "DENY"; framed == html {
+			t.Fatalf("%s => policy %q frame %q", path, w.Header().Get("Content-Security-Policy"), w.Header().Get("X-Frame-Options"))
+		}
 	}
 	if w := get("HEAD", "/missing"); w.Code != 404 || w.Body.Len() != 0 || w.Header().Get("Content-Length") == "" {
 		t.Fatalf("head missing=%d %d %q", w.Code, w.Body.Len(), w.Header().Get("Content-Length"))
@@ -154,6 +161,17 @@ func TestStaticSiteServesBuildWithFallbackAndContainment(t *testing.T) {
 		if w := get("GET", path); w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != want {
 			t.Fatalf("%s => %d %q", path, w.Code, w.Header().Get("Location"))
 		}
+	}
+}
+
+func TestEveryServerResponseForbidsTypeSniffing(t *testing.T) {
+	server := NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTeapot)
+	}), config.Config{})
+	w := httptest.NewRecorder()
+	server.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	if w.Code != http.StatusTeapot || w.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("%d %v", w.Code, w.Header())
 	}
 }
 

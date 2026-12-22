@@ -239,6 +239,7 @@ function AddModels({
     if (!discoverNow || started.current || !provider.apiKeyConfigured) return
     started.current = true
     void discover()
+    // oxlint-disable-next-line react/exhaustive-deps -- see above.
   }, [discoverNow, provider.apiKeyConfigured])
   const shown = useMemo(
     () =>

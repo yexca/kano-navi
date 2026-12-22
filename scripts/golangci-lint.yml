@@ -9,8 +9,10 @@ linters:
   enable:
     - errcheck
     - forbidigo
+    - gocyclo
     - govet
     - ineffassign
+    - rowserrcheck
     - staticcheck
     - unused
   settings:
@@ -21,6 +23,10 @@ linters:
       forbid:
         - pattern: ^time\.(FixedZone|LoadLocation)$
           msg: use japantime.Zone / japantime.Date / japantime.ParseDate / japantime.ParseLocal from internal/japantime
+    gocyclo:
+      # New functions stay at or below this; the longer ones that predate it
+      # are listed with their measured value under exclusions.
+      min-complexity: 40
     errcheck:
       # Deferred cleanup: Rollback after Commit reports sql.ErrTxDone, and a
       # removed temporary file inside an os.Root needs no further handling.
@@ -48,3 +54,87 @@ linters:
       - path: internal/japantime/
         linters:
           - forbidigo
+      # A test's assertions already fail on rows that ended early.
+      - path: _test\.go$
+        linters:
+          - rowserrcheck
+          - gocyclo
+      # The complexity ratchet: each function above the limit at its measured
+      # value. A change that moves one fails until its entry is lowered, or
+      # removed once the function is within the limit; split the function
+      # instead of raising an entry or adding one.
+      - path: cmd/kano-go/main\.go$
+        linters: [gocyclo]
+        text: "complexity 63 of func `main`"
+      - path: cmd/kano-go/x_archive\.go$
+        linters: [gocyclo]
+        text: "complexity 44 of func `runXArchiveCheck`"
+      - path: internal/httpapi/httpapi\.go$
+        linters: [gocyclo]
+        text: 'complexity 70 of func `\(\*Handler\)\.ServeHTTP`'
+      - path: internal/schedule/normalize\.go$
+        linters: [gocyclo]
+        text: 'complexity 43 of func `\(sourceProfile\)\.normalizeEvents`'
+      - path: internal/source/history/fetch\.go$
+        linters: [gocyclo]
+        text: 'complexity 54 of func `\(\*Fetcher\)\.FetchSearch`'
+      - path: internal/source/history/timeline\.go$
+        linters: [gocyclo]
+        text: 'complexity 44 of func `\(\*Fetcher\)\.FetchTimeline`'
+      - path: internal/source/history/uploads\.go$
+        linters: [gocyclo]
+        text: 'complexity 46 of func `\(\*Fetcher\)\.FetchUploads`'
+      - path: internal/source/x/client\.go$
+        linters: [gocyclo]
+        text: 'complexity 90 of func `\(\*Adapter\)\.FetchRecent`'
+      - path: internal/source/youtube/adapter\.go$
+        linters: [gocyclo]
+        text: 'complexity 62 of func `\(\*Adapter\)\.FetchUploads`'
+      - path: internal/source/youtube/parse\.go$
+        linters: [gocyclo]
+        text: "complexity 48 of func `ParseWatch`"
+      - path: internal/store/sqlite/dashboard\.go$
+        linters: [gocyclo]
+        text: 'complexity 93 of func `\(\*Store\)\.GetDashboard`'
+      - path: internal/store/sqlite/dashboard_projection\.go$
+        linters: [gocyclo]
+        text: "complexity 44 of func `projectionSpotlight`"
+      - path: internal/store/sqlite/dashboard_projection\.go$
+        linters: [gocyclo]
+        text: "complexity 65 of func `applyDashboardProjection`"
+      - path: internal/store/sqlite/event_merge\.go$
+        linters: [gocyclo]
+        text: "complexity 86 of func `planMerges`"
+      - path: internal/store/sqlite/history_sync\.go$
+        linters: [gocyclo]
+        text: 'complexity 70 of func `\(\*Store\)\.WriteHistoryPage`'
+      - path: internal/store/sqlite/media_commands\.go$
+        linters: [gocyclo]
+        text: 'complexity 44 of func `\(\*Store\)\.SaveMediaDownload`'
+      - path: internal/store/sqlite/video_commands\.go$
+        linters: [gocyclo]
+        text: 'complexity 52 of func `\(\*Store\)\.SetVideoOverrides`'
+      - path: internal/store/sqlite/workflow_commands\.go$
+        linters: [gocyclo]
+        text: 'complexity 53 of func `\(\*Store\)\.CreateWorkflowRun`'
+      - path: internal/store/sqlite/x_archive_import\.go$
+        linters: [gocyclo]
+        text: 'complexity 48 of func `\(\*Store\)\.ImportXArchive`'
+      - path: internal/store/sqlite/x_sync\.go$
+        linters: [gocyclo]
+        text: 'complexity 41 of func `\(\*Store\)\.WriteXRecentReport`'
+      - path: internal/store/sqlite/youtube_sync\.go$
+        linters: [gocyclo]
+        text: "complexity 41 of func `writeYoutubeVideos`"
+      - path: internal/workflow/bilibili_fetch\.go$
+        linters: [gocyclo]
+        text: 'complexity 41 of func `\(\*SourceSteps\)\.bilibiliFetch`'
+      - path: internal/workflow/executor\.go$
+        linters: [gocyclo]
+        text: 'complexity 78 of func `\(\*Executor\)\.ExecuteRun`'
+      - path: internal/workflow/source_steps\.go$
+        linters: [gocyclo]
+        text: 'complexity 63 of func `\(\*SourceSteps\)\.Execute`'
+      - path: internal/workflow/x_step\.go$
+        linters: [gocyclo]
+        text: 'complexity 60 of func `\(\*XRecentExecutor\)\.Execute`'

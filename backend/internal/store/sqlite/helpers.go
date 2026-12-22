@@ -1,11 +1,11 @@
 package sqlite
 
 import (
-	"fmt"
 	"net/url"
 	"strings"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/urlguard"
 )
 
@@ -15,7 +15,7 @@ func dbErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	return fmt.Errorf("%w: query failed", ErrUnavailable)
+	return fault.Wrap(ErrUnavailable, "query failed", err)
 }
 
 func strPtr(v string) *string { return &v }

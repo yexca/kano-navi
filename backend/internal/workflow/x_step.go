@@ -3,10 +3,12 @@ package workflow
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/japantime"
 	xsource "github.com/yexca/kano-navi/backend/internal/source/x"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
@@ -61,17 +63,17 @@ func (x *XRecentExecutor) Execute(ctx context.Context, in StepInput) (AttemptRes
 	if chain.Uses(xsource.DiscoveryAPI) {
 		usage, usageErr := x.Store.XAPIUsageOn(ctx, day)
 		if usageErr != nil {
-			return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+			return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(usageErr)
 		}
 		budget = max(chain.APIDailyCap-usage.Posts, 0)
 	}
 	start, startErr := x.Store.XAccountStart(ctx, opts.Handles)
 	if startErr != nil {
-		return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+		return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(startErr)
 	}
 	handles := append(append([]string{}, opts.Handles[start:]...), opts.Handles[:start]...)
 	if err := x.Store.SetXNextAccount(ctx, opts.Handles[(start+1)%len(opts.Handles)]); err != nil {
-		return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+		return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(err)
 	}
 	remaining := opts.MaxDetailRequests
 	total := 0
@@ -94,6 +96,8 @@ func (x *XRecentExecutor) Execute(ctx context.Context, in StepInput) (AttemptRes
 	dropped := []string{}
 	partial := false
 	errorsOut := []string{}
+	// The failed accounts' errors, with the causes their codes leave out.
+	failed := []error{}
 	// Gap notes do not count as fetch failures: they never fail the step.
 	notes := []string{}
 	gaps := 0
@@ -110,7 +114,7 @@ func (x *XRecentExecutor) Execute(ctx context.Context, in StepInput) (AttemptRes
 		accountOpts.MaxDetailRequests = alloc
 		state, stateErr := x.Store.XRecentState(ctx, account)
 		if stateErr != nil {
-			return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+			return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(stateErr)
 		}
 		accountOpts.PendingIDs = state.PendingIDs
 		accountOpts.PendingRetries = state.PendingRetries
@@ -122,12 +126,12 @@ func (x *XRecentExecutor) Execute(ctx context.Context, in StepInput) (AttemptRes
 		accountOpts.RepostFeed, accountOpts.SettledReposts = true, state.SettledReposts
 		failures, failuresErr := x.Store.XTimelineFailures(ctx, account)
 		if failuresErr != nil {
-			return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+			return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(failuresErr)
 		}
 		accountOpts.TimelineFailures, accountOpts.APIBudget = failures, budget
 		result, err := x.Adapter.FetchRecent(ctx, account, accountOpts)
 		if writeErr := x.recordChain(ctx, account, day, failures, result); writeErr != nil {
-			return AttemptResult{}, NewStepError("x_source_write_failed", ErrSchema)
+			return AttemptResult{}, NewStepError("x_source_write_failed", ErrSchema).Because(writeErr)
 		}
 		budget = max(budget-result.APIRead, 0)
 		apiRead += result.APIRead
@@ -189,19 +193,20 @@ func (x *XRecentExecutor) Execute(ctx context.Context, in StepInput) (AttemptRes
 			if result.DiscoveredCount > 0 || result.RequestedCount > 0 {
 				written, writeErr := x.Store.WriteXRecentReport(ctx, account, result, false)
 				if writeErr != nil {
-					return AttemptResult{}, NewStepError("x_source_write_failed", ErrSchema)
+					return AttemptResult{}, NewStepError("x_source_write_failed", ErrSchema).Because(writeErr)
 				}
 				for _, note := range written.Notes {
 					notes = append(notes, account+": "+note)
 				}
 			}
 			errorsOut = append(errorsOut, account+": "+err.Error())
+			failed = append(failed, fmt.Errorf("%s: %w", account, err))
 			continue
 		}
 		// A listing that served is a success even when it found nothing new.
 		written, writeErr := x.Store.WriteXRecentReport(ctx, account, result, true)
 		if writeErr != nil {
-			return AttemptResult{}, NewStepError("x_source_write_failed", ErrSchema)
+			return AttemptResult{}, NewStepError("x_source_write_failed", ErrSchema).Because(writeErr)
 		}
 		for _, note := range written.Notes {
 			notes = append(notes, account+": "+note)
@@ -215,7 +220,7 @@ func (x *XRecentExecutor) Execute(ctx context.Context, in StepInput) (AttemptRes
 		partial = true
 	}
 	if total == 0 && len(errorsOut) > 0 {
-		return AttemptResult{}, NewStepError("x_source_failed", ErrDependency)
+		return AttemptResult{}, NewStepError("x_source_failed", ErrDependency).Because(fault.Wrap(errors.New(strings.Join(errorsOut, "; ")), "", errors.Join(failed...)))
 	}
 	if len(notes) > 0 {
 		partial = true
@@ -287,7 +292,7 @@ func (x *XRecentExecutor) ExecuteRelated(ctx context.Context, in StepInput) (Att
 		return AttemptResult{Status: "succeeded", Result: map[string]any{"skipped": true, "reason": "no_accounts"}}, nil
 	}
 	if read.Failed == read.Accounts {
-		return AttemptResult{}, NewStepError("x_related_failed", ErrDependency)
+		return AttemptResult{}, NewStepError("x_related_failed", ErrDependency).Because(errors.New(strings.Join(read.Errors, "; ")))
 	}
 	out := map[string]any{"source": sqlite.XRelatedStep, "accounts": read.Accounts, "listed": read.Listed, "promoted": read.Promoted, "demoted": read.Demoted}
 	if len(read.Errors) == 0 {
@@ -338,7 +343,7 @@ func (x *XRecentExecutor) ReadRelated(ctx context.Context, base xsource.Options,
 	read := RelatedRead{Errors: []string{}}
 	accounts, err := x.Store.XRelatedAccounts(ctx)
 	if err != nil {
-		return read, NewStepError("schema_failure", ErrSchema)
+		return read, NewStepError("schema_failure", ErrSchema).Because(err)
 	}
 	// A handle is in one role at a time: an own account is never read as a
 	// related one.
@@ -354,7 +359,7 @@ func (x *XRecentExecutor) ReadRelated(ctx context.Context, base xsource.Options,
 		}
 		state, stateErr := x.Store.XRelatedState(ctx, account.Handle)
 		if stateErr != nil {
-			return read, NewStepError("schema_failure", ErrSchema)
+			return read, NewStepError("schema_failure", ErrSchema).Because(stateErr)
 		}
 		opts := base
 		opts.Chain = []string{xsource.DiscoveryTimeline}
@@ -374,7 +379,7 @@ func (x *XRecentExecutor) ReadRelated(ctx context.Context, base xsource.Options,
 		}
 		written, writeErr := x.Store.WriteXRelated(ctx, account.Handle, result, fetchErr == nil)
 		if writeErr != nil {
-			return read, NewStepError("x_source_write_failed", ErrSchema)
+			return read, NewStepError("x_source_write_failed", ErrSchema).Because(writeErr)
 		}
 		read.Listed += written.Listed
 		read.Promoted += written.Promoted

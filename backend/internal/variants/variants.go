@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
 
@@ -133,12 +134,15 @@ func Make(ctx context.Context, store *sqlite.Store, roots Roots, group Group, bo
 	var mu sync.Mutex
 	result := Result{}
 	next := 0
+	// panicked is the first panic of a worker; it stops the others and fails
+	// the call. Unrecovered in a worker, it would end the process.
+	var panicked error
 	// claim hands out the next original, or reports why none is left.
 	claim := func() (original, bool) {
 		mu.Lock()
 		defer mu.Unlock()
 		switch {
-		case next >= len(originals) || result.Stopped != "" || ctx.Err() != nil:
+		case next >= len(originals) || result.Stopped != "" || panicked != nil || ctx.Err() != nil:
 			return original{}, false
 		case bounds.Budget > 0 && !now().Before(deadline):
 			result.Stopped = StoppedTimeBudget
@@ -164,12 +168,22 @@ func Make(ctx context.Context, store *sqlite.Store, roots Roots, group Group, bo
 	}
 	count := func(apply func(*Result)) {
 		mu.Lock()
+		defer mu.Unlock()
 		apply(&result)
-		mu.Unlock()
 	}
 	var wg sync.WaitGroup
 	for range workers {
 		wg.Go(func() {
+			defer func() {
+				if value := recover(); value != nil {
+					raised := oplog.Recovered(value)
+					mu.Lock()
+					defer mu.Unlock()
+					if panicked == nil {
+						panicked = raised
+					}
+				}
+			}()
 			for {
 				item, ok := claim()
 				if !ok {
@@ -214,6 +228,9 @@ func Make(ctx context.Context, store *sqlite.Store, roots Roots, group Group, bo
 	}
 	wg.Wait()
 	result.Remaining += len(originals) - next
+	if panicked != nil {
+		return result, panicked
+	}
 	return result, ctx.Err()
 }
 

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/yexca/kano-navi/backend/internal/digest"
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	"github.com/yexca/kano-navi/backend/internal/sourcecapture"
 )
 
@@ -58,10 +59,10 @@ func (s *Store) RecordSourceResponse(ctx context.Context, response sourcecapture
 	var compressed bytes.Buffer
 	writer := gzip.NewWriter(&compressed)
 	if _, err := writer.Write(body); err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	if err := writer.Close(); err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	capturedAt := response.CapturedAt
 	if capturedAt.IsZero() {
@@ -69,7 +70,7 @@ func (s *Store) RecordSourceResponse(ctx context.Context, response sourcecapture
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	defer tx.Rollback()
 	_, err = tx.ExecContext(ctx, "INSERT INTO source_response_captures(source,endpoint,method,status_code,content_type,captured_at,run_id,workflow_id,step_id,attempt,body_sha256,body_bytes,stored_bytes,body_gzip,truncated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -77,13 +78,13 @@ func (s *Store) RecordSourceResponse(ctx context.Context, response sourcecapture
 		nullableCapture(response.RunID), nullableCapture(response.WorkflowID), nullableCapture(response.StepID), nullableAttempt(response.Attempt),
 		bodyHash, len(body), compressed.Len(), compressed.Bytes(), truncated)
 	if err != nil {
-		return ErrWorkflowStorage
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	if err = trimSourceResponseBytes(ctx, tx); err != nil {
 		return err
 	}
-	if tx.Commit() != nil {
-		return ErrWorkflowStorage
+	if err := tx.Commit(); err != nil {
+		return fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return nil
 }
@@ -119,19 +120,19 @@ func (s *Store) ListSourceResponseCaptures(ctx context.Context, source string, l
 	args = append(args, limit)
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, ErrWorkflowStorage
+		return nil, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	defer rows.Close()
 	out := []SourceResponseCapture{}
 	for rows.Next() {
 		item, scanErr := scanSourceResponseCapture(rows)
 		if scanErr != nil {
-			return nil, ErrWorkflowStorage
+			return nil, fault.Wrap(ErrWorkflowStorage, "", scanErr)
 		}
 		out = append(out, item)
 	}
-	if rows.Err() != nil {
-		return nil, ErrWorkflowStorage
+	if err := rows.Err(); err != nil {
+		return nil, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return out, nil
 }
@@ -164,20 +165,19 @@ func (s *Store) ReadSourceResponseCapture(ctx context.Context, id int64) (Source
 		if errors.Is(err, sql.ErrNoRows) {
 			return SourceResponseCapture{}, ErrWorkflowNotFound
 		}
-		return SourceResponseCapture{}, ErrWorkflowStorage
+		return SourceResponseCapture{}, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	item.Truncated = truncated != 0
 	reader, err := gzip.NewReader(bytes.NewReader(compressed))
 	if err != nil {
-		return SourceResponseCapture{}, ErrWorkflowStorage
+		return SourceResponseCapture{}, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	item.Body, err = io.ReadAll(io.LimitReader(reader, sourcecapture.MaxBodyBytes+1))
-	closeErr := reader.Close()
-	if err != nil || closeErr != nil || int64(len(item.Body)) > sourcecapture.MaxBodyBytes {
-		return SourceResponseCapture{}, ErrWorkflowStorage
+	if err = errors.Join(err, reader.Close()); err != nil {
+		return SourceResponseCapture{}, fault.Wrap(ErrWorkflowStorage, "stored body is unreadable", err)
 	}
-	if digest.SHA256Hex(item.Body) != item.SHA256 || int64(len(item.Body)) != item.BodyBytes {
-		return SourceResponseCapture{}, ErrWorkflowStorage
+	if int64(len(item.Body)) > sourcecapture.MaxBodyBytes || digest.SHA256Hex(item.Body) != item.SHA256 || int64(len(item.Body)) != item.BodyBytes {
+		return SourceResponseCapture{}, fault.Wrap(ErrWorkflowStorage, "stored body does not match its record", nil)
 	}
 	return item, nil
 }
@@ -190,26 +190,26 @@ func (s *Store) PruneSourceResponseCaptures(ctx context.Context, now time.Time) 
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	defer tx.Rollback()
 	failedBefore := workflowTime(now.AddDate(0, 0, -SourceResponseFailureDays))
 	succeededBefore := workflowTime(now.AddDate(0, 0, -SourceResponseSuccessDays))
 	result, err := tx.ExecContext(ctx, "DELETE FROM source_response_captures WHERE ((status_code<200 OR status_code>=300) AND julianday(captured_at)<julianday(?)) OR (status_code>=200 AND status_code<300 AND julianday(captured_at)<julianday(?))", failedBefore, succeededBefore)
 	if err != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	deleted, err := result.RowsAffected()
 	if err != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	trimmed, err := trimSourceResponseBytesCount(ctx, tx)
 	if err != nil {
 		return 0, err
 	}
 	deleted += int64(trimmed)
-	if tx.Commit() != nil {
-		return 0, ErrWorkflowStorage
+	if err := tx.Commit(); err != nil {
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	return int(deleted), nil
 }
@@ -222,35 +222,35 @@ func trimSourceResponseBytes(ctx context.Context, tx *sql.Tx) error {
 func trimSourceResponseBytesCount(ctx context.Context, tx *sql.Tx) (int, error) {
 	var total int64
 	if err := tx.QueryRowContext(ctx, "SELECT COALESCE(SUM(stored_bytes),0) FROM source_response_captures").Scan(&total); err != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	if total <= SourceResponseMaxStoredBytes {
 		return 0, nil
 	}
 	rows, err := tx.QueryContext(ctx, "SELECT id,stored_bytes FROM source_response_captures ORDER BY captured_at ASC,id ASC")
 	if err != nil {
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	ids := []int64{}
 	for total > SourceResponseMaxStoredBytes && rows.Next() {
 		var id, size int64
 		if err = rows.Scan(&id, &size); err != nil {
 			rows.Close()
-			return 0, ErrWorkflowStorage
+			return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 		}
 		ids = append(ids, id)
 		total -= size
 	}
 	if err = rows.Err(); err != nil {
 		rows.Close()
-		return 0, ErrWorkflowStorage
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
-	if rows.Close() != nil {
-		return 0, ErrWorkflowStorage
+	if err := rows.Close(); err != nil {
+		return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 	}
 	for _, id := range ids {
 		if _, err = tx.ExecContext(ctx, "DELETE FROM source_response_captures WHERE id=?", id); err != nil {
-			return 0, ErrWorkflowStorage
+			return 0, fault.Wrap(ErrWorkflowStorage, "", err)
 		}
 	}
 	return len(ids), nil

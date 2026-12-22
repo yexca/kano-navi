@@ -35,14 +35,14 @@ func (s *SourceSteps) bilibiliFetch(ctx context.Context, source string, window h
 	}
 	settings, err := s.Store.SyncSettings(ctx)
 	if err != nil {
-		return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+		return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(err)
 	}
 	maxPages := min(max(settings.FetchMaxPages, 1), 20)
 	account := s.Bilibili.Options.Account
 	key := window.CheckpointKey(account)
 	checkpoint, err := s.Store.SyncState(ctx, source+"-window", key)
 	if err != nil {
-		return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+		return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(err)
 	}
 	cursor, previous := checkpoint.CursorID, 0
 	if source == history.SourceBilibili {
@@ -63,7 +63,7 @@ func (s *SourceSteps) bilibiliFetch(ctx context.Context, source string, window h
 	for {
 		state, stateErr := s.Store.BilibiliState(ctx, account)
 		if stateErr != nil {
-			return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+			return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(stateErr)
 		}
 		videos, dynamics, following, made, next, fetchErr := s.bilibiliPage(ctx, source, state, cursor)
 		requested += made
@@ -74,8 +74,10 @@ func (s *SourceSteps) bilibiliFetch(ctx context.Context, source string, window h
 			return AttemptResult{}, NewStepError("cancelled", ErrCancelled)
 		}
 		if fetchErr != nil {
-			if made > 0 && s.Store.SaveBilibiliState(ctx, account, next) != nil {
-				return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+			if made > 0 {
+				if err := s.Store.SaveBilibiliState(ctx, account, next); err != nil {
+					return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(err)
+				}
 			}
 			code := bilisource.ErrorCode(fetchErr)
 			// A continuation that no longer answers must not pin the fetch:
@@ -85,8 +87,8 @@ func (s *SourceSteps) bilibiliFetch(ctx context.Context, source string, window h
 			if cursor != "" && !restarted && made > 0 && retryableBilibiliPage(code) {
 				restarted = true
 				cursor, previous = "", 0
-				if s.Store.ClearBilibiliFetchCheckpoint(ctx, source, key) != nil {
-					return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+				if err := s.Store.ClearBilibiliFetchCheckpoint(ctx, source, key); err != nil {
+					return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(err)
 				}
 				if committed == 0 && total.Requested < maxPages {
 					if s.bilibiliWait(ctx) != nil {
@@ -122,7 +124,7 @@ func (s *SourceSteps) bilibiliFetch(ctx context.Context, source string, window h
 			Source: source, CheckpointKey: key, Next: following, Discovered: previous + total.Listed, Window: window,
 		})
 		if writeErr != nil {
-			return AttemptResult{}, NewStepError("schema_failure", ErrSchema)
+			return AttemptResult{}, NewStepError("schema_failure", ErrSchema).Because(writeErr)
 		}
 		committed++
 		total.New += written.New

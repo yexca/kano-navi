@@ -29,7 +29,7 @@ type YTDLP struct {
 	MaxOutputBytes         int
 	// Routes, when set, lists the ways a YouTube read starts yt-dlp, tried
 	// in order: the YouTube proxy route. Version and update checks keep the
-	// process environment.
+	// process's proxy variables.
 	Routes func(context.Context) ([]ProcessRoute, error)
 
 	mu      sync.Mutex
@@ -37,8 +37,8 @@ type YTDLP struct {
 }
 
 // ProcessRoute is one way to start yt-dlp. Env replaces the process's proxy
-// variables (nil keeps the environment as it is), so proxy credentials never
-// appear in the argument list. Done receives whether the run reached YouTube.
+// variables (nil keeps them as they are), so proxy credentials never appear
+// in the argument list. Done receives whether the run reached YouTube.
 type ProcessRoute struct {
 	Env  []string
 	Done func(connected bool)
@@ -233,6 +233,37 @@ func proxyVariable(entry string) bool {
 	return strings.HasSuffix(strings.ToUpper(name), "_PROXY")
 }
 
+// ytdlpVariables are the process variables yt-dlp and its JavaScript runtime
+// need: finding programs, home, cache and temporary directories, the locale
+// and time zone, extra CA certificates, and what Windows programs expect.
+var ytdlpVariables = map[string]bool{
+	"PATH": true, "HOME": true, "TMPDIR": true, "TMP": true, "TEMP": true,
+	"XDG_CACHE_HOME": true, "XDG_CONFIG_HOME": true, "XDG_DATA_HOME": true,
+	"LANG": true, "LANGUAGE": true, "TZ": true,
+	"SSL_CERT_FILE": true, "SSL_CERT_DIR": true, "REQUESTS_CA_BUNDLE": true,
+	"CURL_CA_BUNDLE": true, "NODE_EXTRA_CA_CERTS": true,
+	"SYSTEMROOT": true, "SYSTEMDRIVE": true, "WINDIR": true, "COMSPEC": true,
+	"PATHEXT": true, "USERPROFILE": true, "HOMEDRIVE": true, "HOMEPATH": true,
+	"APPDATA": true, "LOCALAPPDATA": true, "PROGRAMDATA": true,
+}
+
+// ytdlpEnvironment is the whole environment yt-dlp starts with: the listed
+// variables of environ and the route's proxy variables, or environ's own when
+// route is nil. The server's passwords, keys and tokens, and any variable
+// added later, stay out unless listed. The result is never nil, which
+// os/exec would read as the full process environment.
+func ytdlpEnvironment(environ, route []string) []string {
+	out := []string{}
+	for _, entry := range environ {
+		name, _, _ := strings.Cut(entry, "=")
+		name = strings.ToUpper(name)
+		if ytdlpVariables[name] || strings.HasPrefix(name, "LC_") || route == nil && proxyVariable(entry) {
+			out = append(out, entry)
+		}
+	}
+	return append(out, route...)
+}
+
 func (y *YTDLP) run(parent context.Context, timeout time.Duration, env []string, args ...string) ([]byte, []byte, error) {
 	if y.runFunc != nil {
 		return y.runFunc(parent, env, args...)
@@ -240,14 +271,7 @@ func (y *YTDLP) run(parent context.Context, timeout time.Duration, env []string,
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, y.Binary, args...)
-	if env != nil {
-		for _, entry := range os.Environ() {
-			if !proxyVariable(entry) {
-				cmd.Env = append(cmd.Env, entry)
-			}
-		}
-		cmd.Env = append(cmd.Env, env...)
-	}
+	cmd.Env = ytdlpEnvironment(os.Environ(), env)
 	var stdout, stderr limitedBuffer
 	stdout.limit, stderr.limit = y.outputLimit(), y.outputLimit()
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

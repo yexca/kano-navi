@@ -16,6 +16,7 @@ const groups = {
     "node-check": "Check that Node meets the version package.json requires",
     format: "Format supported files (writes changes)",
     "format-check": "Check formatting",
+    "frontend-lint": "Lint the TypeScript frontend, scripts, and tests",
     typecheck: "Check the TypeScript frontend, scripts, and tests",
     "docs-check": "Check local Markdown links",
     "sensitive-check": "Scan workspace source for sensitive information",
@@ -45,9 +46,9 @@ const groups = {
       "Build the Go service image and smoke its read-only container",
     smoke: "Check a seeded temporary SQLite snapshot through the Go backend",
     "ci-fast":
-      "Run fast local format, documentation, privacy, and pattern checks",
+      "Run fast local format, lint, documentation, privacy, and pattern checks",
     "ci-style":
-      "Check formatting, documentation, workflows, privacy, and patterns",
+      "Check formatting, lint, documentation, workflows, privacy, and patterns",
     "ci-backend": "Run Go lint, vet, and race-enabled contract tests",
     "ci-frontend": "Type-check and build the frontend, then run its tests",
     check: "Run installed-dependency checks and local API smoke",

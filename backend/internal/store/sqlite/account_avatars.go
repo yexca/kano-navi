@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/yexca/kano-navi/backend/internal/digest"
+	"github.com/yexca/kano-navi/backend/internal/fault"
 	xsource "github.com/yexca/kano-navi/backend/internal/source/x"
 )
 
@@ -243,7 +244,7 @@ func (s *Store) GetAccountAvatar(ctx context.Context, source, handle string) (*A
 	}
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return nil, ErrUnavailable
+		return nil, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	item, err := loadAccountAvatarTx(ctx, tx, src, key)
@@ -296,7 +297,7 @@ func (s *Store) RecordAccountAvatarURL(ctx context.Context, source, handle, orig
 	now := workflowTime(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return AccountAvatar{}, AccountAvatarCandidate{}, ErrUnavailable
+		return AccountAvatar{}, AccountAvatarCandidate{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 
@@ -352,7 +353,7 @@ func (s *Store) SaveUploadedAccountAvatar(ctx context.Context, source, handle, c
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return AccountAvatar{}, AccountAvatarCandidate{}, ErrUnavailable
+		return AccountAvatar{}, AccountAvatarCandidate{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 
@@ -430,7 +431,7 @@ func (s *Store) SaveDownloadedAccountAvatarCandidate(ctx context.Context, candid
 	now := workflowTime(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return AccountAvatar{}, ErrUnavailable
+		return AccountAvatar{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 
@@ -501,7 +502,7 @@ func (s *Store) MarkAccountAvatarCandidateFailed(ctx context.Context, candidateI
 	now := workflowTime(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ErrUnavailable
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	var prevStatus string
@@ -536,7 +537,7 @@ func (s *Store) SetAccountAvatarMode(ctx context.Context, source, handle, mode s
 	now := workflowTime(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return AccountAvatar{}, ErrUnavailable
+		return AccountAvatar{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 
@@ -599,7 +600,7 @@ func (s *Store) SelectAccountAvatarCandidate(ctx context.Context, source, handle
 	now := workflowTime(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return AccountAvatar{}, ErrUnavailable
+		return AccountAvatar{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 
@@ -650,7 +651,7 @@ func (s *Store) DeleteAccountAvatarCandidate(ctx context.Context, source, handle
 	now := workflowTime(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return AccountAvatar{}, ErrUnavailable
+		return AccountAvatar{}, fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 

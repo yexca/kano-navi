@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/yexca/kano-navi/backend/internal/fault"
 )
 
 // SyncSettings are the operator's bounds of source reads, the translate step
@@ -186,7 +188,7 @@ func (s *Store) SaveSyncSettings(ctx context.Context, settings SyncSettings) err
 	now := workflowTime(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ErrUnavailable
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	previous, err := readSyncSettings(ctx, tx)
@@ -206,16 +208,16 @@ func (s *Store) SaveSyncSettings(ctx context.Context, settings SyncSettings) err
 			continue
 		}
 		if _, err = tx.ExecContext(ctx, `UPDATE media_assets SET status='pending',last_error=NULL,last_checked_at=NULL,retry_attempts=0,next_retry_at=NULL,updated_at=? WHERE status='failed' AND last_error='media_response_oversized' AND `+raised.filter, now); err != nil {
-			return ErrUnavailable
+			return fault.Wrap(ErrUnavailable, "", err)
 		}
 	}
 	for _, spec := range SyncSettingSpecs {
 		if _, err = tx.ExecContext(ctx, `INSERT INTO app_settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`, spec.key, strconv.Itoa(*spec.value(&settings)), now); err != nil {
-			return ErrUnavailable
+			return fault.Wrap(ErrUnavailable, "", err)
 		}
 	}
-	if tx.Commit() != nil {
-		return ErrUnavailable
+	if err := tx.Commit(); err != nil {
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	return nil
 }
@@ -231,7 +233,7 @@ func (s *Store) ImportSyncSettings(ctx context.Context, getenv func(string) stri
 	now := workflowTime(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ErrUnavailable
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	defer tx.Rollback()
 	for _, spec := range SyncSettingSpecs {
@@ -249,11 +251,11 @@ func (s *Store) ImportSyncSettings(ctx context.Context, getenv func(string) stri
 			n = min(max(n, spec.Min), spec.Max)
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO app_settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO NOTHING`, spec.key, strconv.Itoa(n), now); err != nil {
-			return ErrUnavailable
+			return fault.Wrap(ErrUnavailable, "", err)
 		}
 	}
-	if tx.Commit() != nil {
-		return ErrUnavailable
+	if err := tx.Commit(); err != nil {
+		return fault.Wrap(ErrUnavailable, "", err)
 	}
 	return nil
 }
