@@ -47,15 +47,16 @@ other's place; releases are never compared this way.
   release only into a release; an `event` into a stream or members-only
   stream. The stored time precision stays unchanged.
 - Rule A (after the rules below for timed streams): a date-only automatic
-  `stream`/`member` event merges into the timed stream on the same date whose normalized title overlaps its
-  own (one contains the other or they share a token of at least two
-  characters after punctuation, brackets and medium words such as 配信 are
-  removed). Without a title overlap it merges only when the date has exactly
-  one date-only event and one timed stream, and not into a stream of platform
-  `bilibili` unless the date-only entry is `bilibili` as well. An entry
-  stated Bilibili-only (see [Event platforms](events.md#event-platforms)) never
-  merges into a stream whose own platforms lack `bilibili`. A YouTube event
-  never merges into an X or Bilibili event.
+  `stream`/`member` event merges into the timed stream on the same date whose
+  normalized title overlaps its own (one contains the other or they share a
+  token of at least two characters after punctuation, brackets and medium
+  words such as 配信 are removed). Without a title overlap it merges only when
+  the date has exactly one date-only event and one timed stream, and not into
+  a stream of platform `bilibili` unless the date-only entry is `bilibili` as
+  well. An entry stated Bilibili-only (see
+  [Event platforms](events.md#event-platforms)) never merges into a stream
+  whose own platforms lack `bilibili`. A YouTube event never merges into an X
+  or Bilibili event.
 
 - Rule B also moves an automatic entry of a Bilibili dynamic whose platform
   is `youtube` (such as 「今晚8点YouTube直播」), under the same constraints, and
@@ -80,8 +81,7 @@ other's place; releases are never compared this way.
   source's default (inferred) or include both `youtube` and `bilibili`
   merges into the [nearest](#several-candidates) compatible YouTube `stream`
   or `member` event on the same date that starts within 30 minutes, as in
-  Rule B
-  (`merge_reason` `rule_e:simulcast`): it is the Bilibili side of a
+  Rule B (`merge_reason` `rule_e:simulcast`): it is the Bilibili side of a
   simulcast, and the YouTube event's shown platforms include `bilibili`
   (see [Event platforms](events.md#event-platforms)). An entry stated Bilibili-only,
   such as 「B站限定」, and a release never merge by this rule.
@@ -99,6 +99,23 @@ other's place; releases are never compared this way.
   Entries that one post lists itself, and entries whose own wording places
   them on different platforms, stay apart. An X and a Bilibili entry never
   merge into each other by this rule.
+
+- Rule G (after Rule F): a date-only automatic `release` of X or Bilibili that
+  announces an upload, on YouTube or on no named platform, merges into the
+  YouTube release of the same date once that event exists: from a premiere's
+  reservation, or for an ordinary upload from an X post linking it. Its
+  title is compared without the words that only say that something of Kano's
+  comes out and when (such as 明日, 投稿, 楽曲, 歌ってみた and her name).
+  - A title that still names a work, such as 「『結び』歌ってみた」, merges
+    into the release that names it too (`merge_reason` `rule_g:title`), and
+    waits while a waiting room's placeholder title hides the work.
+  - A title that names none but says something is uploaded, such as
+    「明日投稿の楽曲」, merges into the only YouTube release of the day
+    (`rule_g:only_release`), unless their content labels differ. Uploads may
+    come out together, so with several it stays unmerged.
+  - A title worded as a sale or a streaming release (such as 発売, 配信,
+    リリース or アルバム) never merges: a single and its music video are two
+    releases.
 
 After every rule, an entry whose target is itself merged away goes on to
 the final target, whichever rules made the two merges (an X notice Rule D
@@ -129,8 +146,8 @@ so no merge points at a merged event.
 
 ### Several candidates
 
-Among several YouTube candidates of Rule B or E, or several title matches of
-Rule A, those whose video is `private` or `removed` (the operator's
+Among several YouTube candidates of Rule B, E or G, or several title matches
+of Rule A, those whose video is `private` or `removed` (the operator's
 availability correction included) yield to the ones that can be watched, so a
 broadcast taken down and set up again leaves its announcement one target. With
 no watchable candidate they count as before: an archive made private keeps the
@@ -161,6 +178,8 @@ exists and carries its time whichever source was read first:
 Manual locks and tombstones keep their rows, and no video gets a second
 event identity.
 
+### Readers
+
 Every public reader excludes merged rows, and the events
 [hidden by their posts](posts.md#events-of-hidden-posts): the dashboard events,
 totals, upcoming counts and summary/spotlight candidates, calendar items,
@@ -171,9 +190,9 @@ merged into: the board's linked event, the video's end, its place among the
 active videos and its operator-confirmed cancellation follow that event, and
 a duplicate whose target is deleted links the video to no event. An
 operator-confirmed cancellation of the duplicate itself still names the
-video. The operator console lists them with their target and can undo a merge. Startup
-adds the columns and the partial `events_merged_into_idx` index to existing
-snapshots without rewriting events.
+video. The operator console lists them with their target and can undo a merge.
+Startup adds the columns and the partial `events_merged_into_idx` index to
+existing snapshots without rewriting events.
 
 An entry of a Bilibili dynamic never merges into an X entry, by any rule; it
 is otherwise an X entry for Rules A and C. A shop entry is an automatic sale

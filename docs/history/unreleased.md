@@ -20,5 +20,10 @@
   that announce a stream for the same time (within 30 minutes) become one entry
   even without a YouTube reservation. Uploads and releases, which may come out
   during a stream or together, are left as they were.
+- A post that gives only the day of an upload, such as 「明日投稿の楽曲」,
+  merges into the YouTube premiere or upload of that day once the schedule has
+  it: the one naming the same work, or the only one when the post names none. It used to
+  stay on the schedule as an entry of its own. CD, album and streaming releases
+  stay apart from a video of the same song.
 
 </details>

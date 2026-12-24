@@ -84,8 +84,8 @@ type liveCandidate struct {
 // event. Only the merges that join platforms lend: Rule D (an X notice into
 // the Bilibili dynamic's entry), Rule E (the Bilibili side of a simulcast),
 // Rule F (posts of one stream, of which one may name no platform) and an
-// operator's merge. Rules A, B and C join duplicates of one entry on one
-// platform.
+// operator's merge. Rules A, B, C and G join duplicates of one entry on
+// one platform.
 type mergedPlatforms struct {
 	platforms  map[string][]string
 	youtubeURL map[string]string
