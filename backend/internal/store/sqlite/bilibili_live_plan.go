@@ -82,9 +82,10 @@ type liveCandidate struct {
 // mergedPlatforms are what the automatic entries merged into each parent lend
 // it: their announced platforms, and the watch link of a merged YouTube
 // event. Only the merges that join platforms lend: Rule D (an X notice into
-// the Bilibili dynamic's entry), Rule E (the Bilibili side of a simulcast)
-// and an operator's merge. Rules A, B and C join duplicates of one entry on
-// one platform.
+// the Bilibili dynamic's entry), Rule E (the Bilibili side of a simulcast),
+// Rule F (posts of one stream, of which one may name no platform) and an
+// operator's merge. Rules A, B and C join duplicates of one entry on one
+// platform.
 type mergedPlatforms struct {
 	platforms  map[string][]string
 	youtubeURL map[string]string
@@ -100,10 +101,10 @@ func readMergedPlatforms(ctx context.Context, q schemaQuerier, parents []string)
 		for i, id := range chunk {
 			args[i] = id
 		}
-		args = append(args, MergeSourceManual, mergeReasonBilibili, mergeReasonSimulcast)
+		args = append(args, MergeSourceManual, mergeReasonBilibili, mergeReasonSimulcast, mergeReasonSameTime)
 		rows, err := q.QueryContext(ctx, `SELECT merged_into,source,platform,platforms,COALESCE(url,'') FROM events
  WHERE deleted_at IS NULL AND provenance='automatic' AND merged_into IN (?`+strings.Repeat(",?", len(chunk)-1)+`)
- AND (merge_source=? OR merge_reason IN (?,?)) ORDER BY id`, args...)
+ AND (merge_source=? OR merge_reason IN (?,?,?)) ORDER BY id`, args...)
 		if err != nil {
 			return out, err
 		}

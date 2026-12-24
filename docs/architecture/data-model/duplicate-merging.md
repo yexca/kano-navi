@@ -32,17 +32,22 @@ reservation refresh, keep the merge. `merge_source` names the owner:
   merges stay when their target is deleted.
 
 The rules consider active, non-deleted events from 30 days before to 60 days
-after the current Japan date:
+after the current Japan date. They rest on one fact: Kano never runs two
+broadcasts at once, while an upload may come out at any time, during a stream
+or together with another upload. Two streams that start within 30 minutes of
+each other are therefore one stream announced twice, or one that took the
+other's place; releases are never compared this way.
 
 - Rule B: an automatic X `stream`, `member` or `release` with an exact or
   approximate time, or an X `event` (an entry that names no activity, such as
-  「このあと20時からはじまります！」) with an exact time, merges into the only
-  compatible YouTube event on the same date that starts within 30 minutes. A
+  「このあと20時からはじまります！」) with an exact time, merges into the
+  compatible YouTube event on the same date that starts within 30 minutes: the
+  [nearest stream](#several-candidates), or the only release. A
   generic stream may merge into a members-only stream, not the reverse; a
   release only into a release; an `event` into a stream or members-only
   stream. The stored time precision stays unchanged.
-- Rule A (after Rule B): a date-only automatic `stream`/`member` event merges
-  into the timed stream on the same date whose normalized title overlaps its
+- Rule A (after the rules below for timed streams): a date-only automatic
+  `stream`/`member` event merges into the timed stream on the same date whose normalized title overlaps its
   own (one contains the other or they share a token of at least two
   characters after punctuation, brackets and medium words such as 配信 are
   removed). Without a title overlap it merges only when the date has exactly
@@ -60,9 +65,9 @@ after the current Japan date:
   `youtube` and `bilibili` is never a Rule B notice; Rule E moves it.
 - Rule D (after Rule B): an automatic X `stream`, `member` or `release`
   whose platforms include `bilibili`, with an exact or approximate time,
-  merges into the only
-  compatible entry of a Bilibili dynamic (`source` `bilibili`) on the same
-  date that starts within 30 minutes; a release only into a release. The
+  merges into the compatible entry of a Bilibili dynamic (`source`
+  `bilibili`) on the same date that starts within 30 minutes: the
+  [nearest stream](#several-candidates), or the only release. The
   dynamic is the platform's first-party post, as the YouTube event is for
   Rule B, and an X entry of platform `bilibili` is never a Rule B notice.
   An X notice of a simulcast whose model named Bilibili keeps `bilibili`
@@ -73,12 +78,27 @@ after the current Japan date:
 - Rule E (after Rule D): an automatic `stream` or `member` entry, of any
   source but YouTube, whose announced platforms are `bilibili` by a
   source's default (inferred) or include both `youtube` and `bilibili`
-  merges into the only compatible YouTube `stream` or `member` event on the
-  same date that starts within 30 minutes, as in Rule B
+  merges into the [nearest](#several-candidates) compatible YouTube `stream`
+  or `member` event on the same date that starts within 30 minutes, as in
+  Rule B
   (`merge_reason` `rule_e:simulcast`): it is the Bilibili side of a
   simulcast, and the YouTube event's shown platforms include `bilibili`
   (see [Event platforms](events.md#event-platforms)). An entry stated Bilibili-only,
   such as 「B站限定」, and a release never merge by this rule.
+
+- Rule F (after Rule E): `stream` and `member` entries with an exact or
+  approximate time that different posts of one source announce for the same
+  date within 30 minutes of each other are one stream
+  (`merge_reason` `rule_f:same_time`). It covers what no YouTube event or
+  Bilibili dynamic stands for yet, or ever will, such as a Bilibili-only
+  stream or one on another channel. The kept entry is an operator's, or a
+  locked one of that source, when there is one; then a members-only entry,
+  the start the newest post gives (a later post moves an announced start), an
+  exact time, a content label, and a title that names more than the medium;
+  then the newest post's. It shows the platforms its duplicates state as well.
+  Entries that one post lists itself, and entries whose own wording places
+  them on different platforms, stay apart. An X and a Bilibili entry never
+  merge into each other by this rule.
 
 After every rule, an entry whose target is itself merged away goes on to
 the final target, whichever rules made the two merges (an X notice Rule D
@@ -104,15 +124,24 @@ so no merge points at a merged event.
   unmerged. A sale counts in the window by its close date as well as its
   opening date, and its `merge_reason` is `rule_c:sale_period`. Because the
   target covers the merged sale, the surviving entry shows the whole period.
-- Among several YouTube candidates of Rule B or E, or several title matches of
-  Rule A, those whose video is `private` or `removed` (the operator's
-  availability correction included) yield to the ones that can be watched, so
-  a broadcast taken down and set up again leaves its announcement one target.
-  With no watchable candidate they count as before: an archive made private
-  keeps the announcement merged into it.
-- Several plausible targets leave the event unmerged and are counted as
-  `ambiguous`. A cancellation overlay (`llm_suspected` or `manual_confirmed`)
+- A cancellation overlay (`llm_suspected` or `manual_confirmed`)
   on either side freezes the current decision.
+
+### Several candidates
+
+Among several YouTube candidates of Rule B or E, or several title matches of
+Rule A, those whose video is `private` or `removed` (the operator's
+availability correction included) yield to the ones that can be watched, so a
+broadcast taken down and set up again leaves its announcement one target. With
+no watchable candidate they count as before: an archive made private keeps the
+announcement merged into it.
+
+Of the streams left for Rule B, D or E, the one starting nearest to the
+announced time is the target, since only one of them can have taken place as
+announced. Streams equally near, several releases, and several title matches
+of Rule A leave the event unmerged and are counted as `ambiguous`.
+
+### Derived YouTube events
 
 Before the rules run, the same step derives YouTube events from the stored
 videos whose start falls in that window, so the YouTube side of a match

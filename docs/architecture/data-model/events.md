@@ -176,7 +176,7 @@ Readers compute an entry's **shown platforms**: its announced platforms,
 those the automatic entries merged into it lend, and `bilibili` when the
 live room's broadcast is the simulcast of its YouTube broadcast (observed;
 see [Live room](../sources/bilibili.md#live-room)). Only merges that join platforms
-lend: Rule D, Rule E and an operator's merge; Rules A, B and C join
+lend: Rules D, E and F and an operator's merge; Rules A, B and C join
 duplicates of one entry. Nothing observed is written. Each shown platform
 has a link only to a page on that platform: YouTube's is the watch link (the
 entry's `url` when it names a YouTube video, or that of a YouTube event an

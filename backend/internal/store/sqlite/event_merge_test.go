@@ -155,7 +155,8 @@ func TestReconcileRuleBMergesApproximateXNotices(t *testing.T) {
 		{name: "thirty minutes after", clock: "20:30", targets: []string{"20:00"}, merged: true},
 		{name: "too early", clock: "19:29:59", targets: []string{"20:00"}},
 		{name: "too late", clock: "20:30:01", targets: []string{"20:00"}},
-		{name: "multiple targets", clock: "20:00", targets: []string{"20:00", "20:20"}, ambiguous: 1},
+		{name: "the nearer of two streams", clock: "20:00", targets: []string{"20:05", "20:20"}, merged: true},
+		{name: "two equally near streams", clock: "20:10", targets: []string{"20:00", "20:20"}, ambiguous: 1},
 		{name: "locked", clock: "20:00", targets: []string{"20:00"}, options: "manual_locked=1"},
 		{name: "manual", clock: "20:00", targets: []string{"20:00"}, options: "provenance='manual'"},
 		{name: "manually unmerged", clock: "20:00", targets: []string{"20:00"}, options: "merge_source='manual',merge_reason='unmerged_from:y1'"},
@@ -221,7 +222,7 @@ func TestReconcileExclusions(t *testing.T) {
 	f.add("y10", "youtube", "雑談", "2026-11-03", "20:00", "stream")
 	f.add("x11", "x", "雑談", "2026-11-04", "20:00", "stream")
 	f.add("y11", "youtube", "雑談", "2026-11-04", "20:00", "stream", "cancellation_status='manual_confirmed',cancellation_reason='synthetic'")
-	// Ambiguity: two reservations near the notice.
+	// Ambiguity: two reservations equally near the notice.
 	f.add("x12", "x", "雑談", "2026-11-05", "20:10", "stream")
 	f.add("y12a", "youtube", "雑談", "2026-11-05", "20:00", "stream")
 	f.add("y12b", "youtube", "ゲーム", "2026-11-05", "20:20", "stream")

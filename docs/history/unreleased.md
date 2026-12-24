@@ -14,8 +14,11 @@
 - A YouTube stream made private or removed while on air, such as a waiting room
   started by mistake, reads as over at once instead of staying on air on the
   schedule for up to three hours.
-- When a stream was taken down and another starts within 30 minutes, the posts
-  announcing it merge into the one that can still be watched. Before, both
-  counted, so the announcement stayed on the schedule as an entry of its own.
+- Two streams are never on at once, and the schedule now relies on it. An
+  announcement near several streams merges into the nearest one that was not
+  taken down, where it used to stay on the schedule as an entry of its own. Posts
+  that announce a stream for the same time (within 30 minutes) become one entry
+  even without a YouTube reservation. Uploads and releases, which may come out
+  during a stream or together, are left as they were.
 
 </details>

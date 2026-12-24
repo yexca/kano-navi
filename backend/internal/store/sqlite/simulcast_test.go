@@ -21,7 +21,7 @@ func simulcastEntry(id, source, eventType string, platforms []string, inferred b
 }
 
 // Rule E: the Bilibili side of a simulcast merges into the only compatible
-// YouTube event within 30 minutes; Bilibili-only wording, other types and
+// YouTube event nearest within 30 minutes; Bilibili-only wording, other types and
 // ambiguity keep entries apart.
 func TestRuleEMergesTheBilibiliSideOfASimulcast(t *testing.T) {
 	youtube := simulcastEntry("youtube-AAAAAAAAAAA", "youtube", "stream", []string{"youtube"}, false, 0)
@@ -55,7 +55,7 @@ func TestRuleEMergesTheBilibiliSideOfASimulcast(t *testing.T) {
 	if desired, _, _ = planMerges([]mergeEvent{release, premiere}); len(desired) != 0 {
 		t.Fatalf("release merged: %v", desired)
 	}
-	// Two YouTube streams in the window: only one may be compatible.
+	// Two YouTube streams in the window, equally near: neither is the target.
 	second := simulcastEntry("youtube-BBBBBBBBBBB", "youtube", "stream", []string{"youtube"}, false, 20*time.Minute)
 	if desired, _, ambiguous := planMerges([]mergeEvent{inferred, youtube, second}); len(desired) != 0 || ambiguous != 1 {
 		t.Fatalf("two youtube streams: %v %d", desired, ambiguous)

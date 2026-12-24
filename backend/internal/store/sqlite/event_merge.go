@@ -99,6 +99,9 @@ type mergeEvent struct {
 	locked    bool
 	// gone events are YouTube ones whose video is private or removed.
 	gone bool
+	// item is the post or video the entry was read from, posted at posted.
+	item   string
+	posted time.Time
 	// held events hold a merge another owner made, such as an operator's;
 	// merging them away would chain that merge behind a hidden event.
 	held bool
@@ -276,14 +279,15 @@ func noticeCompatible(source, target mergeEvent) bool {
 //
 //   - Rule B: an automatic X stream or release with an exact or approximate
 //     time, or an X entry of unnamed type with an exact time, merges into the
-//     only compatible YouTube event on the same date that starts within 30
-//     minutes. A release matches only a release, an unnamed entry only a
-//     stream. So does a Bilibili dynamic's entry on YouTube, or its release
-//     that names no platform.
+//     YouTube event of its type on the same date that starts within 30 minutes:
+//     the nearest stream (see nearestStream), or the only release. An unnamed
+//     entry matches a stream. So does a Bilibili dynamic's entry on YouTube, or
+//     its release that names no platform.
 //   - Rule A: a date-only automatic stream merges into the timed stream on the
 //     same date whose normalized title overlaps its own, or, when the day has
 //     exactly one date-only and one timed stream, into that stream. A YouTube
 //     event never merges into an X entry.
+//   - Rule F: one source's streams within 30 minutes are one (planSameTimeMerges).
 //   - Rule C: an automatic sale merges into the sale of the same shop whose
 //     period covers its own (see planSaleMerges).
 //
@@ -451,7 +455,8 @@ func loadMergeEvents(ctx context.Context, tx *sql.Tx, from, to string) ([]mergeE
 	// period that opened before the window still meets its reminders.
 	rows, err := tx.QueryContext(ctx, `SELECT id,source,title,starts_on,COALESCE(starts_at,''),time_precision,COALESCE(event_type,'event'),COALESCE(tag,''),COALESCE(tag_source,''),provenance,manual_locked,COALESCE(cancellation_status,'none'),COALESCE(merged_into,''),COALESCE(merge_source,''),
 		EXISTS(SELECT 1 FROM events m WHERE m.merged_into=events.id AND m.deleted_at IS NULL AND COALESCE(m.merge_source,'')<>?),
-		COALESCE(ends_on,''),ends_at IS NOT NULL,COALESCE(url,''),platform,platforms,COALESCE(platforms_inferred,0),`+goneEventSQL+`
+		COALESCE(ends_on,''),ends_at IS NOT NULL,COALESCE(url,''),platform,platforms,COALESCE(platforms_inferred,0),`+goneEventSQL+`,
+		COALESCE(source_item_id,''),COALESCE((SELECT p.published_at FROM posts p WHERE p.id=events.source_item_id),'')
 		FROM events WHERE deleted_at IS NULL AND (starts_on BETWEEN ? AND ? OR (event_type='sale' AND ends_on BETWEEN ? AND ?)) ORDER BY starts_on,id`, MergeSourceRule, from, to, from, to)
 	if err != nil {
 		return nil, err
@@ -460,10 +465,10 @@ func loadMergeEvents(ctx context.Context, tx *sql.Tx, from, to string) ([]mergeE
 	events := []mergeEvent{}
 	for rows.Next() {
 		var e mergeEvent
-		var startsAt, precision string
+		var startsAt, precision, posted string
 		var locked, held, endsTime, inferred int
 		var platform, platforms sql.NullString
-		if err = rows.Scan(&e.id, &e.source, &e.title, &e.startsOn, &startsAt, &precision, &e.eventType, &e.tag, &e.tagSource, &e.provenance, &locked, &e.cancellation, &e.mergedInto, &e.mergeSource, &held, &e.endsOn, &endsTime, &e.url, &platform, &platforms, &inferred, &e.gone); err != nil {
+		if err = rows.Scan(&e.id, &e.source, &e.title, &e.startsOn, &startsAt, &precision, &e.eventType, &e.tag, &e.tagSource, &e.provenance, &locked, &e.cancellation, &e.mergedInto, &e.mergeSource, &held, &e.endsOn, &endsTime, &e.url, &platform, &platforms, &inferred, &e.gone, &e.item, &posted); err != nil {
 			return nil, err
 		}
 		var room bool
@@ -474,6 +479,7 @@ func loadMergeEvents(ctx context.Context, tx *sql.Tx, from, to string) ([]mergeE
 		}
 		e.locked, e.held, e.precision = locked != 0, held != 0, precision
 		e.startTimeSet, e.endsTimeSet = startsAt != "", endsTime != 0
+		e.posted, _ = parseMergeInstant(posted)
 		if start, ok := parseMergeInstant(startsAt); ok && precision != "unknown" {
 			e.start, e.hasStart = start, true
 		}
@@ -526,7 +532,7 @@ func planMerges(events []mergeEvent) (map[string]string, map[string]string, int)
 					matches = append(matches, t)
 				}
 			}
-			matches = preferWatchable(matches)
+			matches = nearestStream(s, matches)
 			switch len(matches) {
 			case 0:
 			case 1:
@@ -542,19 +548,20 @@ func planMerges(events []mergeEvent) (map[string]string, map[string]string, int)
 				!(s.stream() || s.eventType == "release") {
 				continue
 			}
-			matches := []string{}
+			matches := []mergeEvent{}
 			for _, t := range list {
 				if t.id == s.id || t.source != "bilibili" || !receivable(t) || !t.timed() || !compatible(s, t) {
 					continue
 				}
 				if gap := s.start.Sub(t.start); gap <= mergeStartTolerance && gap >= -mergeStartTolerance {
-					matches = append(matches, t.id)
+					matches = append(matches, t)
 				}
 			}
+			matches = nearestStream(s, matches)
 			switch len(matches) {
 			case 0:
 			case 1:
-				desired[s.id], reasons[s.id] = matches[0], mergeReasonBilibili
+				desired[s.id], reasons[s.id] = matches[0].id, mergeReasonBilibili
 			default:
 				ambiguous++
 			}
@@ -574,7 +581,7 @@ func planMerges(events []mergeEvent) (map[string]string, map[string]string, int)
 					matches = append(matches, t)
 				}
 			}
-			matches = preferWatchable(matches)
+			matches = nearestStream(s, matches)
 			switch len(matches) {
 			case 0:
 			case 1:
@@ -583,6 +590,7 @@ func planMerges(events []mergeEvent) (map[string]string, map[string]string, int)
 				ambiguous++
 			}
 		}
+		planSameTimeMerges(list, desired, reasons) // Rule F
 		// Rule A: a date-only stream entry, usually from a weekly schedule image.
 		dateOnly, timed := []mergeEvent{}, []mergeEvent{}
 		for _, e := range list {

@@ -63,8 +63,20 @@ func TestXNoticesOfBilibiliStreamsMergeIntoTheDynamic(t *testing.T) {
 	if desired, _, _ = planMerges([]mergeEvent{dynamic, entry("x-schedule-c", "x", "release", "bilibili", 0)}); len(desired) != 0 {
 		t.Fatalf("release merged into a stream: %v", desired)
 	}
-	// Two Bilibili entries at the same time leave the notice alone.
-	if desired, _, ambiguous := planMerges([]mergeEvent{dynamic, entry("bilibili-schedule-b", "bilibili", "stream", "bilibili", 10*time.Minute), notice}); len(desired) != 0 || ambiguous != 1 {
+	// Of two Bilibili streams the nearer one takes the notice; two equally
+	// near ones, and two releases, leave it alone.
+	near := entry("bilibili-schedule-b", "bilibili", "stream", "bilibili", 10*time.Minute)
+	if desired, _, _ = planMerges([]mergeEvent{dynamic, near, notice}); len(desired) != 1 || desired[notice.id] != near.id {
+		t.Fatalf("two streams: %v", desired)
+	}
+	far := entry("bilibili-schedule-e", "bilibili", "stream", "bilibili", 30*time.Minute)
+	if desired, _, ambiguous := planMerges([]mergeEvent{far, near, notice}); len(desired) != 0 || ambiguous != 1 {
+		t.Fatalf("equally near=%v %d", desired, ambiguous)
+	}
+	release := func(id, source string, offset time.Duration) mergeEvent {
+		return entry(id, source, "release", "bilibili", offset)
+	}
+	if desired, _, ambiguous := planMerges([]mergeEvent{release("bilibili-schedule-f", "bilibili", 0), release("bilibili-schedule-g", "bilibili", 10*time.Minute), release("x-schedule-f", "x", 0)}); len(desired) != 0 || ambiguous != 1 {
 		t.Fatalf("ambiguous=%v %d", desired, ambiguous)
 	}
 	// A date-only Bilibili entry never merges into a timed X notice.
