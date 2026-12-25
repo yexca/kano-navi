@@ -18,7 +18,9 @@
   announcement near several streams merges into the nearest one that was not
   taken down, where it used to stay on the schedule as an entry of its own. Posts
   that announce a stream for the same time (within 30 minutes) become one entry
-  even without a YouTube reservation. Uploads and releases, which may come out
+  even without a YouTube reservation. An entry whose post is hidden or deleted
+  on X never takes the place of a visible one, and two streams that one post
+  lists stay two. Uploads and releases, which may come out
   during a stream or together, are left as they were.
 - A post that gives only the day of an upload, such as 「明日投稿の楽曲」,
   merges into the YouTube premiere or upload of that day once the schedule has

@@ -52,42 +52,72 @@ func nearestStream(s mergeEvent, matches []mergeEvent) []mergeEvent {
 // Bilibili-only stream or one on another channel; the rest already merged by
 // Rules B, D and E. An entry of X and one of Bilibili stay with those rules,
 // but either merges into an operator's entry of the same time. The newest post
-// decides the time, since a later post moves an announced start. day holds the
-// events of one Japan date.
+// decides the time, since a later post moves an announced start. An entry
+// hidden by its posts takes no part: kept, it would show what the operator hid
+// or Kano deleted, in place of the entry readers see. day holds the events of
+// one Japan date.
 func planSameTimeMerges(day []mergeEvent, desired, reasons map[string]string) {
 	for _, source := range []string{"x", "bilibili"} {
 		open := []mergeEvent{}
 		for _, e := range day {
-			if e.stream() && e.timed() && !e.overlay() && e.ruleOwned() && desired[e.id] == "" &&
+			if e.stream() && e.timed() && !e.hidden && !e.overlay() && e.ruleOwned() && desired[e.id] == "" &&
 				(e.source == source || e.source == "manual") {
 				open = append(open, e)
 			}
 		}
 		slices.SortStableFunc(open, func(a, b mergeEvent) int { return b.posted.Compare(a.posted) })
+		announced := slices.Clone(open)
 		for len(open) > 0 {
-			newest, same, rest := open[0], []mergeEvent{}, []mergeEvent{}
-			for _, e := range open {
-				if newest.start.Sub(e.start).Abs() <= mergeStartTolerance && !platformsConflict(newest, e) {
+			newest := open[0]
+			same := []mergeEvent{newest}
+			for _, e := range open[1:] {
+				if sameStream(newest, e, announced) {
 					same = append(same, e)
-				} else {
-					rest = append(rest, e)
 				}
 			}
-			open = rest
 			// Among equals the first, the newest post's, is kept.
 			keep := slices.MinFunc(same, func(a, b mergeEvent) int {
 				return slices.Compare(sameTimeRank(b, newest), sameTimeRank(a, newest))
 			})
-			for _, e := range same {
-				// One post that lists two streams at a time means two entries, one
-				// of them misread, not one announced twice.
-				if e.id == keep.id || !movable(e) || e.item == keep.item || !compatible(e, keep) || platformsConflict(e, keep) {
+			joined := []mergeEvent{keep}
+			for _, e := range open {
+				// The kept entry may start at another time than the newest post
+				// gives, so what joins it is compared with it. Entries on different
+				// platforms stay apart even when a third one, which names none, could
+				// join either.
+				if !movable(e) || !compatible(e, keep) || !sameStream(e, keep, announced) ||
+					slices.ContainsFunc(joined, func(other mergeEvent) bool { return platformsConflict(e, other) }) {
 					continue
 				}
+				joined = append(joined, e)
 				desired[e.id], reasons[e.id] = keep.id, mergeReasonSameTime
 			}
+			// What did not join may still be one stream with what is left.
+			open = slices.DeleteFunc(open, func(e mergeEvent) bool {
+				return e.id == newest.id || slices.ContainsFunc(joined, func(other mergeEvent) bool { return other.id == e.id })
+			})
 		}
 	}
+}
+
+// sameStream reports two entries of different posts that announce one stream:
+// they start within the tolerance, their wording does not place them on
+// different platforms, and each is the nearest its post lists to the other. A
+// post that lists two streams means two, so at most one of them is the other
+// post's, and neither when both are equally near. announced holds every entry
+// Rule F compares.
+func sameStream(a, b mergeEvent, announced []mergeEvent) bool {
+	return a.item != b.item && a.start.Sub(b.start).Abs() <= mergeStartTolerance && !platformsConflict(a, b) &&
+		nearestOfPost(a, b, announced) && nearestOfPost(b, a, announced)
+}
+
+// nearestOfPost reports whether no other entry of e's post that could be the
+// stream of other starts as near to it as e does.
+func nearestOfPost(e, other mergeEvent, announced []mergeEvent) bool {
+	gap := e.start.Sub(other.start).Abs()
+	return !slices.ContainsFunc(announced, func(u mergeEvent) bool {
+		return u.item == e.item && u.id != e.id && u.start.Sub(other.start).Abs() <= gap && !platformsConflict(u, other)
+	})
 }
 
 // sameTimeRank orders the entries of one stream, the highest kept: an

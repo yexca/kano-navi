@@ -95,10 +95,17 @@ other's place; releases are never compared this way.
   locked one of that source, when there is one; then a members-only entry,
   the start the newest post gives (a later post moves an announced start), an
   exact time, a content label, and a title that names more than the medium;
-  then the newest post's. It shows the platforms its duplicates state as well.
-  Entries that one post lists itself, and entries whose own wording places
-  them on different platforms, stay apart. An X and a Bilibili entry never
-  merge into each other by this rule.
+  then the newest post's. Only what starts within 30 minutes of the kept entry
+  merges into it, whatever time the newest post gives. The kept entry shows the
+  platforms its duplicates state as well.
+  - Entries that one post lists itself stay apart. Another post's entry joins
+    the one starting nearer to it, and neither when both are equally near.
+  - Entries whose own wording places them on different platforms stay apart,
+    even when a third entry that names none could join either.
+  - An entry [hidden by its posts](posts.md#events-of-hidden-posts) takes no
+    part, so it never replaces an entry readers see. The entries a rule merged
+    into it do not count as its evidence here; an operator's merges do.
+  - An X and a Bilibili entry never merge into each other by this rule.
 
 - Rule G (after Rule F): a date-only automatic `release` of X or Bilibili that
   announces an upload, on YouTube or on no named platform, merges into the
@@ -108,7 +115,11 @@ other's place; releases are never compared this way.
   comes out and when (such as 明日, 投稿, 楽曲, 歌ってみた and her name).
   - A title that still names a work, such as 「『結び』歌ってみた」, merges
     into the release that names it too (`merge_reason` `rule_g:title`), and
-    waits while a waiting room's placeholder title hides the work.
+    waits while a waiting room's placeholder title hides the work. A name too
+    short to tell from other words (one character, digits, or kana that read
+    as particles, such as 唄, 39 or はな) counts where a title puts its work, in
+    quotation brackets or before the slash that sets off the artist, and
+    matches only a whole part of the release's title.
   - A title that names none but says something is uploaded, such as
     「明日投稿の楽曲」, merges into the only YouTube release of the day
     (`rule_g:only_release`), unless their content labels differ. Uploads may

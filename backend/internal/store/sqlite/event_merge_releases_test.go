@@ -62,6 +62,37 @@ func TestADateOnlyUploadWaitsForItsReservation(t *testing.T) {
 	f.expect(map[string]string{"n1": "yb|rule|rule_g:only_release", "n2": "ya|rule|rule_g:title"})
 }
 
+// A work's name of one character, of digits or of kana that read as particles
+// still names it: the announcement takes the release of that name among
+// several, and none that names another work.
+func TestAShortWorkNameIsNotUnnamed(t *testing.T) {
+	for _, tt := range []struct{ line, target, other string }{
+		{"『唄』歌ってみた 明日投稿", "唄 / 鹿乃まほろ cover.", "唄う花 / 鹿乃まほろ cover."},
+		{"「39」明日投稿", "【歌ってみた】39【鹿乃まほろ】", "結び39 / 鹿乃まほろ cover."},
+		{"『はな』カバー公開", "はな（Example） - 鹿乃まほろ cover.", "はなび / 鹿乃まほろ cover."},
+		{"【MV】糸 / 鹿乃まほろ cover", "【MV】糸 / 鹿乃まほろ cover.", "Departures / 鹿乃まほろ cover."},
+		{"A ／ 鹿乃 cover", "A / 鹿乃 cover.", "Departures / 鹿乃 cover."},
+	} {
+		t.Run(tt.line, func(t *testing.T) {
+			f := newMergeFixture(t)
+			f.add("n1", "x", tt.line, "2026-10-25", "", "release")
+			f.add("ya", "youtube", tt.other, "2026-10-25", "20:00", "release")
+			if counts := f.reconcile(); counts.Merged != 0 || counts.Ambiguous != 0 {
+				t.Fatalf("beside another work: %s %+v", f.state("n1"), counts)
+			}
+			f.add("yb", "youtube", tt.target, "2026-10-25", "21:00", "release")
+			f.reconcile()
+			f.expect(map[string]string{"n1": "yb|rule|rule_g:title"})
+		})
+	}
+	// A quoted phrase, an hour and a date name no work.
+	for _, title := range []string{"「明日、歌を投稿します」", "「19時」動画投稿", "12/26 歌ってみた投稿", "19時/20時に動画投稿"} {
+		if names, short := releaseNames(title), shortNames(title); len(names)+len(short) != 0 {
+			t.Errorf("%s names %v %v", title, names, short)
+		}
+	}
+}
+
 // What Rule G keeps apart.
 func TestReleasesRuleGKeepsApart(t *testing.T) {
 	for _, tt := range []struct{ name, title, kind, target, options string }{

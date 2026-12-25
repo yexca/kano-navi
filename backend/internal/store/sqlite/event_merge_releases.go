@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -19,6 +20,12 @@ var (
 	// productWording names a work that goes on sale or on streaming services,
 	// which is a release of its own beside a video of the same work.
 	productWording = regexp.MustCompile(`発売|配信|リリース|release|アルバム|album|シングル|single|サブスク|ダウンロード|グッズ|\bcd\b|dvd|blu-?ray`)
+	// workPlace finds where a title puts a work's name: in quotation brackets,
+	// or before the slash that sets off the artist, as in 「唄 / 鹿乃 cover」. A
+	// digit after the slash makes it a date.
+	workPlace = regexp.MustCompile(`[『「]([^『』「」]+)[』」]|(?:^|[\s】\]])([^\s/／『』「」【】\[\]]+)\s*[/／]\s*[^\s0-9０-９]`)
+	// dayOrHour is a count that says when, such as 19時.
+	dayOrHour = regexp.MustCompile(`^[0-9０-９]+[月日時分]$`)
 	// releaseGenericWords say that something of Kano's comes out and when, but
 	// not what. Longer words come before their parts.
 	releaseGenericWords = []string{"鹿乃まほろ", "かのまほろ", "鹿乃", "まほろ", "mahoro", "kano", "ミリプロ",
@@ -34,14 +41,30 @@ var (
 // into a name, and a part that is only particles around one character, such as
 // 日に or に歌を, names nothing.
 func releaseNames(title string) []string {
-	title = saleTitleCounts.ReplaceAllString(strings.ToLower(title), " ")
+	return slices.DeleteFunc(releaseParts(saleTitleCounts.ReplaceAllString(title, " ")), func(part string) bool {
+		return utf8.RuneCountInString(strings.Trim(part, releaseParticles)) < 2
+	})
+}
+
+// releaseParts splits a release's title at its punctuation and generic words.
+func releaseParts(title string) []string {
+	title = strings.ToLower(title)
 	for _, word := range releaseGenericWords {
 		title = strings.ReplaceAll(title, word, " ")
 	}
+	return slices.DeleteFunc(mergeTitleSeparators.Split(title, -1), func(part string) bool { return part == "" })
+}
+
+// shortNames are the works of a title without releaseNames whose names are too
+// short to tell from its other words, such as 唄, 39 or はな. Only their place in
+// the title (workPlace) says that they name a work, so they are compared with
+// whole parts of another title.
+func shortNames(title string) []string {
 	names := []string{}
-	for _, part := range mergeTitleSeparators.Split(title, -1) {
-		if utf8.RuneCountInString(strings.Trim(part, releaseParticles)) >= 2 {
-			names = append(names, part)
+	for _, found := range workPlace.FindAllStringSubmatch(strings.ToLower(title), -1) {
+		name := strings.TrimSpace(found[1] + found[2])
+		if slices.Equal(releaseParts(name), []string{name}) && !dayOrHour.MatchString(name) {
+			names = append(names, name)
 		}
 	}
 	return names
@@ -75,14 +98,18 @@ func planReleaseMerges(day []mergeEvent, desired, reasons map[string]string) int
 		if len(releases) == 0 || !s.uploadLine() || !movable(s) {
 			continue
 		}
-		names, reason := releaseNames(s.title), mergeReasonReleaseTitle
+		names, short, reason := releaseNames(s.title), []string{}, mergeReasonReleaseTitle
+		if len(names) == 0 {
+			short = shortNames(s.title)
+		}
 		matches := []mergeEvent{}
 		for _, t := range releases {
-			if tokensOverlap(names, releaseNames(t.title)) {
+			if tokensOverlap(names, releaseNames(t.title)) ||
+				slices.ContainsFunc(releaseParts(t.title), func(part string) bool { return slices.Contains(short, part) }) {
 				matches = append(matches, t)
 			}
 		}
-		if len(names) == 0 && uploadWording.MatchString(strings.ToLower(s.title)) {
+		if len(names) == 0 && len(short) == 0 && uploadWording.MatchString(strings.ToLower(s.title)) {
 			matches, reason = releases, mergeReasonOnlyRelease
 		}
 		matches = preferWatchable(matches)

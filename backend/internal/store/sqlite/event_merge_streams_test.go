@@ -139,6 +139,139 @@ func TestStreamsAnnouncedForTheSameTimeAreOne(t *testing.T) {
 	f.expect(map[string]string{"a1": "ya|rule|rule_b:youtube_start", "a2": "ya|rule|rule_b:youtube_start"})
 }
 
+// Two streams one post lists are two: another post's announcement joins the one
+// starting nearer to it, whichever post is newer, and neither when both are
+// equally near. A third entry that names no platform does not bring together
+// two that name different ones.
+func TestRuleFKeepsTheStreamsOfOnePostApart(t *testing.T) {
+	const ruleF = "|rule|rule_f:same_time"
+	f := newMergeFixture(t)
+	entry := func(id, post, day, clock, kind string, options ...string) {
+		t.Helper()
+		f.add(id, "x", "雑談", day, clock, kind, append([]string{`source_item_id='` + post + `',source_key=id`}, options...)...)
+	}
+	for post, clock := range map[string]string{"early": "09:00", "plan": "10:00", "late": "11:00", "latest": "12:00"} {
+		f.post(post, "x", clock)
+	}
+	// The other post is newer, then older.
+	entry("a1", "plan", "2026-10-25", "20:00", "stream")
+	entry("a2", "plan", "2026-10-25", "20:30", "stream")
+	entry("a3", "late", "2026-10-25", "20:00", "stream")
+	entry("b1", "plan", "2026-10-26", "20:00", "stream", `tag='talk'`)
+	entry("b2", "plan", "2026-10-26", "20:30", "stream")
+	entry("b3", "early", "2026-10-26", "20:10", "stream")
+	// A members-only entry, which a merge would keep, is no nearer for it.
+	entry("c1", "plan", "2026-10-27", "20:00", "stream", `tag='talk'`)
+	entry("c2", "plan", "2026-10-27", "20:30", "member")
+	entry("c3", "late", "2026-10-27", "20:00", "stream")
+	// Equally near.
+	entry("d1", "plan", "2026-10-28", "20:00", "stream")
+	entry("d2", "plan", "2026-10-28", "20:20", "stream")
+	entry("d3", "late", "2026-10-28", "20:10", "stream")
+	// Two platforms, and two entries of one of them.
+	youtube, bilibili := []string{`platforms='["youtube"]'`, `platform='youtube'`}, []string{`platforms='["bilibili"]'`, `platform='bilibili'`}
+	entry("e1", "latest", "2026-10-29", "20:00", "stream")
+	entry("e2", "late", "2026-10-29", "20:00", "stream", youtube...)
+	entry("e3", "plan", "2026-10-29", "20:00", "stream", bilibili...)
+	entry("e4", "early", "2026-10-29", "20:00", "stream", bilibili...)
+	want := map[string]string{
+		"a1": "a3" + ruleF, "a2": unmerged, "a3": unmerged,
+		"b1": unmerged, "b2": unmerged, "b3": "b1" + ruleF,
+		"c1": unmerged, "c2": unmerged, "c3": "c1" + ruleF,
+		"d1": unmerged, "d2": unmerged, "d3": unmerged,
+		"e1": unmerged, "e2": "e1" + ruleF, "e3": unmerged, "e4": "e3" + ruleF,
+	}
+	f.reconcile()
+	f.expect(want)
+	if counts := f.reconcile(); counts.Changed() {
+		t.Errorf("a second run changed %+v", counts)
+	}
+}
+
+// The tolerance counts from the entry that is kept, not from the newest post's:
+// nothing joins an entry it starts more than 30 minutes from, and what starts
+// near it joins even when the newest announcement is further away.
+func TestRuleFMeasuresFromTheKeptEntry(t *testing.T) {
+	const ruleF = "|rule|rule_f:same_time"
+	f := newMergeFixture(t)
+	entry := func(id, day, clock, posted, kind string, options ...string) {
+		t.Helper()
+		f.add(id, "x", "雑談", day, clock, kind, options...)
+		f.post(id, "x", posted)
+	}
+	// An operator's lock is kept over the newest post's time. The two entries
+	// too early for it are still one stream.
+	entry("a1", "2026-10-25", "20:30", "10:00", "stream", `manual_locked=1`)
+	entry("a2", "2026-10-25", "20:00", "20:00", "stream")
+	entry("a3", "2026-10-25", "19:30", "11:00", "stream")
+	entry("a4", "2026-10-25", "19:45", "12:00", "stream")
+	entry("a5", "2026-10-25", "21:00", "11:00", "stream")
+	entry("a6", "2026-10-25", "21:01", "13:00", "stream")
+	// So is a members-only entry.
+	entry("b1", "2026-10-26", "20:30", "10:00", "member")
+	entry("b2", "2026-10-26", "20:00", "20:00", "stream")
+	entry("b3", "2026-10-26", "19:59", "11:00", "stream")
+	// Of two streams of one post, the one near the kept entry joins it.
+	entry("c1", "2026-10-27", "20:25", "10:00", "stream", `manual_locked=1`)
+	entry("c2", "2026-10-27", "20:00", "20:00", "stream")
+	entry("c3", "2026-10-27", "19:50", "11:00", "stream", `source_item_id='c3',source_key=id`)
+	entry("c4", "2026-10-27", "20:20", "11:00", "stream", `source_item_id='c3',source_key=id`)
+	want := map[string]string{
+		"a1": unmerged, "a2": "a1" + ruleF, "a3": "a4" + ruleF, "a4": unmerged, "a5": "a1" + ruleF, "a6": unmerged,
+		"b1": unmerged, "b2": "b1" + ruleF, "b3": unmerged,
+		"c1": unmerged, "c2": "c1" + ruleF, "c3": unmerged, "c4": "c1" + ruleF,
+	}
+	f.reconcile()
+	f.expect(want)
+	if counts := f.reconcile(); counts.Changed() {
+		t.Errorf("a second run changed %+v", counts)
+	}
+}
+
+// An entry whose post the operator hid or X no longer has takes no part in
+// Rule F, so it never replaces the entry readers see, and a merge into it made
+// while the post showed is undone.
+func TestRuleFLeavesOutEntriesHiddenByTheirPosts(t *testing.T) {
+	const ruleF = "|rule|rule_f:same_time"
+	for _, hide := range []string{"hidden_at", "upstream_deleted_at"} {
+		t.Run(hide, func(t *testing.T) {
+			f := newMergeFixture(t)
+			pair := func(shown, hidden, day, clock string, options ...string) {
+				t.Helper()
+				f.add(shown, "x", "雑談", day, "20:00", "stream")
+				f.post(shown, "x", "10:00")
+				f.evidence(shown, "x", shown)
+				f.add(hidden, "x", "間違えた告知", day, clock, "stream", options...)
+				f.post(hidden, "x", "11:00")
+				f.evidence(hidden, "x", hidden)
+			}
+			// A newer time, a label that names the activity, and an entry the
+			// operator locked, which its post never hides.
+			pair("a1", "a2", "2026-10-25", "20:30")
+			pair("b1", "b2", "2026-10-26", "20:00", `tag='game'`)
+			pair("c1", "c2", "2026-10-27", "20:30", `manual_locked=1`)
+			merged := map[string]string{"a1": "a2" + ruleF, "b1": "b2" + ruleF, "c1": "c2" + ruleF}
+			f.reconcile()
+			f.expect(merged)
+			f.exec(`UPDATE posts SET ` + hide + `='2026-10-21T00:00:00.000Z' WHERE id IN ('a2','b2','c2')`)
+			f.reconcile()
+			f.expect(map[string]string{"a1": unmerged, "a2": unmerged, "b1": unmerged, "b2": unmerged, "c1": "c2" + ruleF})
+			if shown := f.publicIDs(); len(shown) != 3 || !shown["a1"] || !shown["b1"] || !shown["c2"] {
+				t.Errorf("public = %v", shown)
+			}
+			// An operator's merge of a visible entry shows the target again.
+			f.add("a3", "x", "予定", "2026-10-25", "", "stream", `merged_into='a2',merge_source='manual',merge_reason='manual'`)
+			f.post("a3", "x", "09:00")
+			f.evidence("a3", "x", "a3")
+			f.reconcile()
+			f.expect(map[string]string{"a1": "a2" + ruleF, "a2": unmerged})
+			f.exec(`UPDATE posts SET ` + hide + `=NULL`)
+			f.reconcile()
+			f.expect(merged)
+		})
+	}
+}
+
 // What Rule F keeps apart.
 func TestStreamsRuleFKeepsApart(t *testing.T) {
 	f := newMergeFixture(t)
