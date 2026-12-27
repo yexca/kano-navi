@@ -364,13 +364,11 @@ func (s *Store) videoArchive(ctx context.Context, start, end, category string, p
 	if err = s.resolveVideoThumbnails(ctx, items); err != nil {
 		return nil, err
 	}
-	cancelled, err := s.cancelledVideos(ctx, items)
-	if err != nil {
+	if err = s.markEntryStates(ctx, items); err != nil {
 		return nil, err
 	}
 	for i := range items {
 		items[i].IsUpcoming = videoUpcoming(items[i], now)
-		items[i].IsCancelled = cancelled[items[i].ID] || videoWithdrawn(items[i])
 		applyVideoView(&items[i], now)
 	}
 

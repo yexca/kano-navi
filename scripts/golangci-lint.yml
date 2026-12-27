@@ -95,7 +95,7 @@ linters:
         text: "complexity 48 of func `ParseWatch`"
       - path: internal/store/sqlite/dashboard\.go$
         linters: [gocyclo]
-        text: 'complexity 93 of func `\(\*Store\)\.GetDashboard`'
+        text: 'complexity 92 of func `\(\*Store\)\.GetDashboard`'
       - path: internal/store/sqlite/dashboard_projection\.go$
         linters: [gocyclo]
         text: "complexity 44 of func `projectionSpotlight`"

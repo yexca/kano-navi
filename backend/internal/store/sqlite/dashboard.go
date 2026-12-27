@@ -250,6 +250,9 @@ type Video struct {
 	// aired marks a video a check once found on air or ended, however long
 	// ago: the stored state, not the fresh view LiveStatus gives.
 	aired bool
+	// inSale marks a video whose own entry is merged into a sale (see
+	// saleVideos).
+	inSale bool
 	// IsShort is an operator's format correction, else the feed's: true for
 	// a Short, false for any other upload, nil while unknown, as for a row
 	// the feed never listed with a format link.
@@ -539,7 +542,10 @@ func (s *Store) GetDashboard(ctx context.Context, days int, now time.Time) (*Das
 	}
 	for i := range videos {
 		if linked := linkedEvents[videos[i].ID]; linked != nil {
-			videos[i].EndsAt = linked.EndsAt
+			// A sale's close is not the end of a broadcast.
+			if !SaleEvent(linked.EventType) {
+				videos[i].EndsAt = linked.EndsAt
+			}
 			if !containsEvent(events, linked.ID) {
 				events = append(events, *linked)
 			}
@@ -653,12 +659,8 @@ func (s *Store) GetDashboard(ctx context.Context, days int, now time.Time) (*Das
 		return nil, err
 	}
 
-	cancelled, err := s.cancelledVideos(ctx, videos)
-	if err != nil {
+	if err = s.markEntryStates(ctx, videos); err != nil {
 		return nil, err
-	}
-	for i := range videos {
-		videos[i].IsCancelled = cancelled[videos[i].ID] || videoWithdrawn(videos[i])
 	}
 	postRefs := []*Post{latest}
 	for i := range posts {

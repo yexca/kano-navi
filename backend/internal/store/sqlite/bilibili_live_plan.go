@@ -85,7 +85,7 @@ type liveCandidate struct {
 // the Bilibili dynamic's entry), Rule E (the Bilibili side of a simulcast),
 // Rule F (posts of one stream, of which one may name no platform) and an
 // operator's merge. Rules A, B, C and G join duplicates of one entry on
-// one platform.
+// one platform, and the waiting room of Rule H is not where its sale happens.
 type mergedPlatforms struct {
 	platforms  map[string][]string
 	youtubeURL map[string]string
@@ -410,11 +410,12 @@ func (s *Store) attachEventPlatforms(ctx context.Context, events []DashboardEven
 
 // markWithdrawn marks each entry whose YouTube broadcast, its own or a merged
 // entry's, was withdrawn before it aired (videoWithdrawn). An entry the
-// operator locked keeps its own state.
+// operator locked keeps its own state, and so does a sale: taking down the
+// waiting room that counted down to its close cancels nothing.
 func (s *Store) markWithdrawn(ctx context.Context, events []DashboardEvent, states []eventPlatformState, now time.Time) error {
 	identities := []any{}
 	for i := range states {
-		if states[i].youtubeURL != "" && !events[i].ManualLocked {
+		if states[i].youtubeURL != "" && !events[i].ManualLocked && !SaleEvent(events[i].EventType) {
 			identities = append(identities, streamIdentity(states[i].youtubeURL))
 		}
 	}
@@ -450,7 +451,7 @@ func (s *Store) markWithdrawn(ctx context.Context, events []DashboardEvent, stat
 		return dbErr(err)
 	}
 	for i := range events {
-		if states[i].youtubeURL != "" && !events[i].ManualLocked {
+		if states[i].youtubeURL != "" && !events[i].ManualLocked && !SaleEvent(events[i].EventType) {
 			events[i].withdrawn = withdrawn[streamIdentity(states[i].youtubeURL)]
 		}
 	}

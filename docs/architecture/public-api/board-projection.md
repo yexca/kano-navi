@@ -45,14 +45,14 @@ event and the next stream share a stream link. In `latest` mode only
 The shelf lists IDs from the returned `videos`. The lead is in none of the
 four lists.
 
-| Shelf field      | Value                                                                                                                                                    |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `leadId`         | The Featured video; otherwise the newest work that is a premiere or a song, then the newest work, neither private nor removed; `null` when there is none |
-| `leadIsFeatured` | `true` when `leadId` is the operator's Featured video                                                                                                    |
-| `reservations`   | Videos that are not past, and cancelled ones whose start is still ahead, earliest first, never a [withdrawn](#withdrawn-reservations) one                |
-| `works`          | Past uploads and premieres that are not Shorts, newest first                                                                                             |
-| `archives`       | Past streams that are not Shorts, newest first                                                                                                           |
-| `shorts`         | Past Shorts, newest first                                                                                                                                |
+| Shelf field      | Value                                                                                                                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `leadId`         | The Featured video; otherwise the newest work that is a premiere or a song, then the newest work, neither private nor removed; `null` when there is none                                |
+| `leadIsFeatured` | `true` when `leadId` is the operator's Featured video                                                                                                                                   |
+| `reservations`   | Videos that are not past, and cancelled ones whose start is still ahead, earliest first, never a [withdrawn](#withdrawn-reservations) one or a [sale waiting room](#sale-waiting-rooms) |
+| `works`          | Past uploads and premieres that are not Shorts, newest first                                                                                                                            |
+| `archives`       | Past streams that are not Shorts, newest first                                                                                                                                          |
+| `shorts`         | Past Shorts, newest first                                                                                                                                                               |
 
 ## Event and Video Views
 
@@ -124,3 +124,14 @@ as taken down before it aired: the video is `isCancelled` with phase
 automatic entry linking it, by its own watch link or a merged entry's, reads
 `cancelled`. An entry the operator locked keeps its state. Nothing is
 written, so a check that finds the video watchable again brings both back.
+A sale is never cancelled this way.
+
+### Sale Waiting Rooms
+
+A YouTube waiting room whose own entry is merged into a sale, by
+[Rule H](../data-model/duplicate-merging.md) or an operator, stands for that
+sale while no check found it on air or ended. The board shows the sale: the
+video is neither `focusEligible` nor `latestEligible`, so it is never
+`nextStream` or `latestVideo`, and its `shelfGroup` is empty. It stays in the
+video archive with its own `phase`. Once a check finds it on air it is a
+stream like any other, before the merge is released.

@@ -65,10 +65,11 @@ func eventVideoIDsSQL(o string) string {
 // of its videos, the entry's own content
 // label, a video's inferred tag, and the entry's form label. Video tags are
 // content tags only, so a video never turns content back into a form; with
-// several videos the alphabetically first tag is taken. The label is never
-// copied into the entry row.
+// several videos the alphabetically first tag is taken. A sale shows only its
+// own label: a waiting room merged into it is no stream (see Rule H). The label
+// is never copied into the entry row.
 func eventLabelSQL(o string) string {
-	return `CASE WHEN ` + o + `.tag_source='` + TagSourceManual + `' THEN ` + o + `.tag ELSE
+	return `CASE WHEN ` + o + `.tag_source='` + TagSourceManual + `' OR ` + o + `.event_type='sale' THEN ` + o + `.tag ELSE
 		(SELECT COALESCE(MIN(v.manual_tag),CASE WHEN ` + o + `.tag IN ` + contentTagSQL + ` THEN ` + o + `.tag END,MIN(v.tag),` + o + `.tag)
 		FROM videos v WHERE v.id IN ` + eventVideoIDsSQL(o) + `) END`
 }

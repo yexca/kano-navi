@@ -65,6 +65,21 @@ func TestASaleWithoutAShopLinkMatchesOnlyByWhatItSells(t *testing.T) {
 	}
 }
 
+// The group's name is on every collection it sells, so it names no goods: a
+// reminder joins the period of the collection it names.
+func TestTheGroupsNameDoesNotMakeTwoSalesOne(t *testing.T) {
+	f := newMergeFixture(t)
+	f.add("x-autumn", "x", "ミリプロ サンプル秋コレクション 2026 受注", "2026-10-10", "", "sale", "ends_on='2026-11-10'")
+	f.add("x-animal", "x", "ミリプロ どうぶつコレクション 2026 受注", "2026-10-20", "", "sale", "ends_on='2026-11-05'")
+	f.add("x-reminder", "x", "「ミリプロ どうぶつコレクション 2026」〆切", "2026-11-05", "", "sale", "ends_on='2026-11-05'")
+	f.add("x-bag", "x", "ミリプロ 福袋 〆切", "2026-11-05", "", "sale", "ends_on='2026-11-05'")
+	f.reconcile()
+	f.expect(map[string]string{
+		"x-autumn": unmerged, "x-animal": unmerged, "x-bag": unmerged,
+		"x-reminder": "x-animal|rule|rule_c:sale_period",
+	})
+}
+
 func TestASaleMergesOnlyIntoAPeriodThatCoversIt(t *testing.T) {
 	f := newMergeFixture(t)
 	f.add("x-period", "x", "受注", "2026-10-20", "", "sale", shop, "ends_on='2026-11-03'")

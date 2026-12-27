@@ -54,6 +54,7 @@ replaced by a form label:
   label lends before a form label, then the smallest notice ID wins. An
   inherited `llm` label is replaced by later runs only when it is a form and
   the notice gives content. The copied label stays when the merge is released.
+  A waiting room merged into a sale ([Rule H](duplicate-merging.md)) lends none.
 
 Storing a label or replacing one with a different value advances the
 dashboard revision; a judgement without a label, a failed attempt, or a change
@@ -74,7 +75,8 @@ its event sources. The shown label is the first of:
 5. the entry's form label.
 
 Video tags are content tags only, and with several videos the alphabetically
-first tag is taken. A video's tag reads the entry in the other direction (see
+first tag is taken. A sale shows only its own label. A video's tag reads the
+entry in the other direction (see
 [video form and tags](video-form.md#video-form-and-tags)),
 so the calendar and the video archive agree on content. Nothing is copied
 between the rows. The derivation looks every entry and video up by ID, and a

@@ -82,7 +82,7 @@ func applyVideoView(video *Video, now time.Time) {
 		FormCode:       form,
 		FocusEligible:  videoProjectionFocus(*video, now),
 		TagContext:     context,
-		LatestEligible: phase != "upcoming" && phase != "cancelled" && !videoShort(*video) && !gone(video.Availability),
+		LatestEligible: phase != "upcoming" && phase != "cancelled" && !videoShort(*video) && !gone(video.Availability) && !videoSellsOnly(*video),
 	}
 }
 
@@ -300,7 +300,7 @@ func videoEnd(video Video) (time.Time, bool) {
 }
 
 func videoProjectionFocus(video Video, now time.Time) bool {
-	if video.IsCancelled || videoWithdrawn(video) {
+	if video.IsCancelled || videoOffBoard(video) {
 		return false
 	}
 	start, hasStart := videoStart(video)
@@ -675,8 +675,9 @@ func applyDashboardProjection(dashboard *Dashboard, now time.Time) {
 			continue
 		}
 		phase := video.View.Phase
-		// A withdrawn reservation leaves the shelf at once.
-		if videoWithdrawn(*video) {
+		// A withdrawn reservation leaves the shelf at once, and a deadline
+		// room shows as its sale.
+		if videoOffBoard(*video) {
 			continue
 		}
 		if phase == "cancelled" {

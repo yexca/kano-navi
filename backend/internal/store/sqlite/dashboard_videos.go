@@ -178,6 +178,73 @@ func gone(availability *string) bool {
 	return availability != nil && (*availability == "private" || *availability == "removed")
 }
 
+// videoSellsOnly reports a waiting room that stands for a sale instead of a
+// stream: its own entry is merged into the sale, by Rule H or an operator, and
+// no check ever found it on air or ended. The board shows the sale and leaves
+// the video out of the next stream, the latest video and the shelf; a room
+// that goes on air after all is a stream at once.
+func videoSellsOnly(video Video) bool { return video.inSale && !video.aired }
+
+// videoOffBoard reports a video the stage and the shelf leave out: a withdrawn
+// reservation or a waiting room that stands for a sale.
+func videoOffBoard(video Video) bool { return videoWithdrawn(video) || videoSellsOnly(video) }
+
+// saleVideosSQL is saleVideos' statement for n videos, each bound as its ID.
+func saleVideosSQL(n int) string {
+	return `WITH v(vid) AS (VALUES ` + strings.TrimSuffix(strings.Repeat("(?),", n), ",") + `)
+ SELECT v.vid FROM v WHERE EXISTS (SELECT 1 FROM events e` + linkedTargetJoin + ` WHERE e.id='youtube-'||v.vid AND e.merged_into IS NOT NULL AND r.event_type='sale' AND ` + linkedTargetSQL + `)
+  OR EXISTS (SELECT 1 FROM events e` + linkedTargetJoin + ` WHERE e.source='youtube' AND e.source_item_id=v.vid AND e.merged_into IS NOT NULL AND r.event_type='sale' AND ` + linkedTargetSQL + `)`
+}
+
+// saleVideos lists the videos whose own entry is merged into a sale. A sale
+// that only links a video, such as one a stream presents, does not count.
+func (s *Store) saleVideos(ctx context.Context, videos []Video) (map[string]bool, error) {
+	out := map[string]bool{}
+	for start := 0; start < len(videos); start += memoChunk {
+		chunk := videos[start:min(len(videos), start+memoChunk)]
+		args := make([]any, len(chunk))
+		for i, v := range chunk {
+			args[i] = v.ID
+		}
+		rows, err := s.db.QueryContext(ctx, saleVideosSQL(len(chunk)), args...)
+		if err != nil {
+			return nil, dbErr(err)
+		}
+		for rows.Next() {
+			var id string
+			if err = rows.Scan(&id); err != nil {
+				_ = rows.Close()
+				return nil, dbErr(err)
+			}
+			out[id] = true
+		}
+		err = rows.Err()
+		_ = rows.Close()
+		if err != nil {
+			return nil, dbErr(err)
+		}
+	}
+	return out, nil
+}
+
+// markEntryStates sets what the videos' schedule entries say of them: whether
+// they are cancelled and whether they are merged into a sale.
+func (s *Store) markEntryStates(ctx context.Context, videos []Video) error {
+	cancelled, err := s.cancelledVideos(ctx, videos)
+	if err != nil {
+		return err
+	}
+	inSale, err := s.saleVideos(ctx, videos)
+	if err != nil {
+		return err
+	}
+	for i := range videos {
+		videos[i].inSale = inSale[videos[i].ID]
+		videos[i].IsCancelled = cancelled[videos[i].ID] || videoWithdrawn(videos[i])
+	}
+	return nil
+}
+
 // videoWithdrawn reports a reservation taken down before it aired: a video
 // with a start that is private or removed, with no reported length and no
 // check that ever found it on air or ended. A stale live state still counts:

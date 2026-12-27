@@ -27,5 +27,13 @@
   it: the one naming the same work, or the only one when the post names none. It used to
   stay on the schedule as an entry of its own. CD, album and streaming releases
   stay apart from a video of the same song.
+- A YouTube waiting room that only counts down to the deadline of a sale, such
+  as 「コレクション 2026【〆11/24】」, merges into the sale of those goods that
+  closes on that day. It used to stand as the next stream for weeks, and could
+  hide a real stream announced for the same evening. One without such a sale
+  stays a stream, but takes no other announcement; one that goes on air becomes
+  a stream again.
+- Two sales are no longer taken for one because both titles carry the name of
+  Kano's group.
 
 </details>

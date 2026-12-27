@@ -36,7 +36,8 @@ Kano's and her agency's posts and from the official shop, whose goods with
 Kano state their order or sale period; a shop sale opens at the time the
 shop put it on sale and closes on its last day, and links to the collection
 or the product. A post and the shop entry of the same sale show
-as one entry.
+as one entry. A YouTube waiting room that only counts down to a sale's
+deadline shows as that sale, not as an upcoming stream, unless it goes on air.
 
 Click or tap an entry to open its details: the whole title, its Japan time
 (and your own time when you are outside Japan), its labels, whether it is

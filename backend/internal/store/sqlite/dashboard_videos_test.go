@@ -139,6 +139,7 @@ func TestDashboardVideoReadsLookEventsUpByIdentity(t *testing.T) {
 		args            []any
 	}{
 		{"active videos", dashboardVideosSQL(), []any{"2026-11-02T04:00:00Z", "2026-11-02T03:50:00Z"}},
+		{"videos in a sale", saleVideosSQL(2), []any{"AAAAAAAAAAA", "BBBBBBBBBBB"}},
 		{"cancelled videos", cancelledVideosSQL(2), []any{"AAAAAAAAAAA", "https://www.youtube.com/watch?v=AAAAAAAAAAA", "BBBBBBBBBBB", "https://youtu.be/BBBBBBBBBBB"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

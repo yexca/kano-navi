@@ -109,9 +109,16 @@ type mergeEvent struct {
 	// frozen events keep the rule merge they have because of a cancellation
 	// overlay on either side of it (see markFrozen).
 	frozen bool
+	// deadlineRoom events are YouTube waiting rooms that count down to a
+	// deadline instead of a stream (see isDeadlineRoom).
+	deadlineRoom bool
 }
 
 func (e mergeEvent) stream() bool { return e.eventType == "stream" || e.eventType == "member" }
+
+// broadcast events are the streams expected to go on air: all but the
+// deadline rooms.
+func (e mergeEvent) broadcast() bool { return e.stream() && !e.deadlineRoom }
 
 // simulcast entries may be the Bilibili side of a YouTube broadcast: their
 // platforms are bilibili by a source default, or name both platforms.
@@ -276,10 +283,10 @@ func movable(e mergeEvent) bool {
 }
 
 // receivable events may receive a merge. An event hidden by a decision the
-// reconciler does not own or may not change cannot; a manual or locked event
-// can.
+// reconciler does not own or may not change cannot, and neither can a deadline
+// room; a manual or locked event can.
 func receivable(e mergeEvent) bool {
-	return !e.overlay() && !e.frozen && (e.ruleOwned() || e.mergedInto == "")
+	return !e.overlay() && !e.frozen && !e.deadlineRoom && (e.ruleOwned() || e.mergedInto == "")
 }
 
 // compatible lets a generic stream merge into a members-only stream, which a
@@ -317,6 +324,8 @@ func noticeCompatible(source, target mergeEvent) bool {
 //     (see planReleaseMerges).
 //   - Rule C: an automatic sale merges into the sale of the same shop whose
 //     period covers its own (see planSaleMerges).
+//   - Rule H: a YouTube waiting room that counts down to a sale's deadline
+//     merges into that sale, and receives no merge (see planDeadlineRooms).
 //
 // Manual or locked events, and events holding another owner's merge, are
 // never merged away, so no merge points at a merged event. Events with a
@@ -429,7 +438,8 @@ func inheritEventTags(ctx context.Context, tx *sql.Tx, byID map[string]mergeEven
 	lenders := map[string]mergeEvent{}
 	for id, target := range targets {
 		from := byID[id]
-		if from.tag == "" {
+		// A deadline room's label describes a stream, not the sale it joins.
+		if from.tag == "" || byID[target].sale() && !from.sale() {
 			continue
 		}
 		best, ok := lenders[target]
@@ -479,7 +489,8 @@ func loadMergeEvents(ctx context.Context, tx *sql.Tx, from, to string) ([]mergeE
 	rows, err := tx.QueryContext(ctx, `SELECT id,source,title,starts_on,COALESCE(starts_at,''),time_precision,COALESCE(event_type,'event'),COALESCE(tag,''),COALESCE(tag_source,''),provenance,manual_locked,COALESCE(cancellation_status,'none'),COALESCE(merged_into,''),COALESCE(merge_source,''),COALESCE(merge_reason,''),
 		EXISTS(SELECT 1 FROM events m WHERE m.merged_into=events.id AND m.deleted_at IS NULL AND COALESCE(m.merge_source,'')<>?),
 		COALESCE(ends_on,''),ends_at IS NOT NULL,COALESCE(url,''),platform,platforms,COALESCE(platforms_inferred,0),`+goneEventSQL+`,`+hiddenEventSQL("events", eventLastingEvidenceSQL)+`,
-		COALESCE(source_item_id,''),COALESCE((SELECT p.published_at FROM posts p WHERE p.id=events.source_item_id),'')
+		COALESCE(source_item_id,''),COALESCE((SELECT p.published_at FROM posts p WHERE p.id=events.source_item_id),''),
+		source='youtube' AND EXISTS(SELECT 1 FROM videos v WHERE v.id=events.source_item_id AND v.live_status IN ('live','ended'))
 		FROM events WHERE deleted_at IS NULL AND (starts_on BETWEEN ? AND ? OR (event_type='sale' AND ends_on BETWEEN ? AND ?)) ORDER BY starts_on,id`, MergeSourceRule, from, to, from, to)
 	if err != nil {
 		return nil, err
@@ -490,8 +501,9 @@ func loadMergeEvents(ctx context.Context, tx *sql.Tx, from, to string) ([]mergeE
 		var e mergeEvent
 		var startsAt, precision, posted string
 		var locked, held, endsTime, inferred int
+		var aired bool
 		var platform, platforms sql.NullString
-		if err = rows.Scan(&e.id, &e.source, &e.title, &e.startsOn, &startsAt, &precision, &e.eventType, &e.tag, &e.tagSource, &e.provenance, &locked, &e.cancellation, &e.mergedInto, &e.mergeSource, &e.mergeReason, &held, &e.endsOn, &endsTime, &e.url, &platform, &platforms, &inferred, &e.gone, &e.hidden, &e.item, &posted); err != nil {
+		if err = rows.Scan(&e.id, &e.source, &e.title, &e.startsOn, &startsAt, &precision, &e.eventType, &e.tag, &e.tagSource, &e.provenance, &locked, &e.cancellation, &e.mergedInto, &e.mergeSource, &e.mergeReason, &held, &e.endsOn, &endsTime, &e.url, &platform, &platforms, &inferred, &e.gone, &e.hidden, &e.item, &posted, &aired); err != nil {
 			return nil, err
 		}
 		var room bool
@@ -506,6 +518,7 @@ func loadMergeEvents(ctx context.Context, tx *sql.Tx, from, to string) ([]mergeE
 		if start, ok := parseMergeInstant(startsAt); ok && precision != "unknown" {
 			e.start, e.hasStart = start, true
 		}
+		e.deadlineRoom = isDeadlineRoom(e, aired)
 		events = append(events, e)
 	}
 	markFrozen(events)
@@ -621,7 +634,7 @@ func planMerges(events []mergeEvent) (map[string]string, map[string]string, int)
 		dateOnly, timed := []mergeEvent{}, []mergeEvent{}
 		for _, e := range list {
 			switch {
-			case !e.stream():
+			case !e.broadcast():
 			case !e.timed() && movable(e):
 				dateOnly = append(dateOnly, e)
 			case e.timed() && receivable(e) && desired[e.id] == "":
@@ -668,6 +681,7 @@ func planMerges(events []mergeEvent) (map[string]string, map[string]string, int)
 		}
 	}
 	ambiguous += planSaleMerges(events, desired, reasons)
+	ambiguous += planDeadlineRooms(events, desired, reasons)
 	sources := make(map[string]string, len(events))
 	for _, e := range events {
 		sources[e.id] = e.source
@@ -703,7 +717,7 @@ func planMerges(events []mergeEvent) (map[string]string, map[string]string, int)
 // announce that one.
 func onlyStream(s, t mergeEvent, day []mergeEvent) bool {
 	return compatible(s, t) && (t.platform != PlatformBilibili || s.platform == PlatformBilibili) &&
-		!slices.ContainsFunc(day, func(e mergeEvent) bool { return e.frozen && !e.overlay() && e.stream() })
+		!slices.ContainsFunc(day, func(e mergeEvent) bool { return e.frozen && !e.overlay() && e.broadcast() })
 }
 
 // keepFrozen carries the frozen merges over into the plan.

@@ -150,8 +150,8 @@ so no merge points at a merged event.
   link, when their titles overlap as in Rule A once the words and counts
   every sale title uses (such as 受注, 受付, 締切, グッズ, 本日まで or 残り2日)
   and Kano's own name (鹿乃まほろ, its parts 鹿乃 and まほろ, and its
-  romanization) are removed as well, so a title naming no goods or event
-  matches no other sale. A period covers another that
+  romanization) and her group's (ミリプロ) are removed as well, so a title
+  naming no goods or event matches no other sale. A period covers another that
   opens no earlier and closes no later, and a sale whose close is not known
   when its opening date falls inside; a deadline is covered only by a period
   that closes on its date, or by the same deadline. Of two sales covering
@@ -161,6 +161,27 @@ so no merge points at a merged event.
   unmerged. A sale counts in the window by its close date as well as its
   opening date, and its `merge_reason` is `rule_c:sale_period`. Because the
   target covers the merged sale, the surviving entry shows the whole period.
+
+- Rule H (after Rule C): a YouTube waiting room that only counts down to the
+  close of a sale merges into that sale (`merge_reason`
+  `rule_h:sale_deadline`). It is a deadline room when it is an automatic
+  `stream` or `member` entry, its title calls its own Japan date a deadline
+  (〆, 〆切, 締切, 締め切り or しめきり beside the date, such as
+  「コレクション 2026【〆11/24】」; まで alone is none), and no check found its
+  video on air or ended.
+  - The target is the only visible sale that closes on that date and whose
+    title overlaps the room's as in Rule C. Without one, or with several, the
+    room stays a stream; a sale read later takes it on the next run.
+  - No rule merges another entry into a deadline room, merged or not, and
+    Rule A does not count it among the date's streams: what a post announces
+    for that evening is a stream of its own.
+  - The sale takes neither the room's time, which is only near the close, nor
+    its label or platform.
+  - A room found on air is released by the next run. An operator who locks
+    the entry or undoes its merge makes it an ordinary stream.
+  - The board leaves the merged room out of the next stream and the shelf
+    (see [Sale waiting rooms](../public-api/board-projection.md#sale-waiting-rooms)).
+
 - A cancellation overlay (`llm_suspected` or `manual_confirmed`)
   on either side freezes the current decision. No rule merges another entry
   into one kept merged that way, so a new announcement stays visible instead
@@ -211,8 +232,9 @@ totals, upcoming counts and summary/spotlight candidates, calendar items,
 totals, pagination, day counts and adjacent dates, and MCP `schedule_list`. A
 video that a merged duplicate names (by the video's entry, its source item,
 its event sources or its stream URL) is linked to the event the duplicate is
-merged into: the board's linked event, the video's end, its place among the
-active videos and its operator-confirmed cancellation follow that event, and
+merged into: the board's linked event, the video's end (a sale's close is
+none), its place among the active videos and its operator-confirmed
+cancellation follow that event, and
 a duplicate whose target is deleted links the video to no event. An
 operator-confirmed cancellation of the duplicate itself still names the
 video. The operator console lists them with their target and can undo a merge.
