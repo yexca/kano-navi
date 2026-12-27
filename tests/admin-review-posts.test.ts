@@ -92,6 +92,11 @@ test("review posts filter by step and state, link to the posts queued for a run 
     const calls: string[] = []
     const notices: string[] = []
     const visits: string[] = []
+    // What the run queue answers to a request that starts a run.
+    let queue: { run: { id: string } | null; busy: boolean } = {
+      run: { id: "run" },
+      busy: false,
+    }
     const context = {
       revision: 0,
       overview: {
@@ -113,7 +118,18 @@ test("review posts filter by step and state, link to the posts queued for a run 
         },
       },
       refreshOverview: async () => {},
-      act: async (call: () => Promise<unknown>) => call(),
+      act: async (
+        call: () => Promise<unknown>,
+        success?: string | ((result: unknown) => string),
+        values?: { count?: number },
+      ) => {
+        const result = await call()
+        if (success)
+          notices.push(
+            `${typeof success === "function" ? success(result) : success}:${values?.count}`,
+          )
+        return result
+      },
       notify: (key: string, values?: { count?: number }) =>
         notices.push(`${key}:${values?.count}`),
       fail: (error: unknown) => {
@@ -136,15 +152,15 @@ test("review posts filter by step and state, link to the posts queued for a run 
         },
         requestTranslations: async (body: { ids: string[] }) => {
           calls.push(`translate:${body.ids.join(",")}`)
-          return { queued: 1, run: null, busy: false }
+          return { queued: 1, ...queue }
         },
         reprocessPost: async (id: string) => {
           calls.push(`reprocess:${id}`)
-          return { state: {} }
+          return { state: {}, ...queue }
         },
         reprocessPosts: async (ids: string[]) => {
           calls.push(`reprocess:${ids.join(",")}`)
-          return { queued: ids.length }
+          return { queued: ids.length, ...queue }
         },
         dismissPosts: async (ids: string[]) => {
           calls.push(`dismiss:${ids.join(",")}`)
@@ -239,8 +255,18 @@ test("review posts filter by step and state, link to the posts queued for a run 
     assert.deepEqual(checked(), [true, true, true])
     await click(barButton("admin.review.bulkReprocess"))
     assert.equal(calls.at(-1), "reprocess:extraction,extraction2,extraction3")
-    assert.equal(notices.at(-1), "admin.notice.postsQueued:3")
+    // The request started a scan; a busy queue leaves it waiting instead.
+    assert.equal(notices.at(-1), "admin.notice.postsProcessing:3")
     assert.deepEqual(checked(), [false, false, false])
+    await click(button("admin.review.bulkReprocess")!)
+    assert.equal(calls.at(-1), "reprocess:extraction")
+    assert.equal(notices.at(-1), "admin.notice.postsProcessing:1")
+    queue = { run: { id: "other" }, busy: true }
+    await click(button("admin.review.bulkReprocess")!)
+    assert.equal(notices.at(-1), "admin.notice.postQueued:1")
+    await click(picks()[0])
+    await click(barButton("admin.review.bulkReprocess"))
+    assert.equal(notices.at(-1), "admin.notice.postsQueued:1")
     // The bar's box selects the page, and clearing empties it again.
     await click(bar().querySelector("input"))
     assert.deepEqual(checked(), [true, true, true])
@@ -278,9 +304,17 @@ test("review posts filter by step and state, link to the posts queued for a run 
     assert.equal(button("admin.posts.reprocess"), undefined)
     await click(button("admin.review.retryTranslation")!)
     assert.equal(calls.at(-1), "translate:translation")
+    assert.equal(notices.at(-1), "admin.notice.translationQueued:1")
     await click(picks()[0])
     await click(barButton("admin.review.retryTranslation"))
     assert.equal(notices.at(-1), "admin.notice.translationsQueued:1")
+    // A run that could not start leaves the request waiting too.
+    queue = { run: null, busy: false }
+    await click(button("admin.review.retryTranslation")!)
+    assert.equal(notices.at(-1), "admin.notice.translationQueued:1")
+    queue = { run: { id: "run" }, busy: false }
+    await click(button("admin.review.retryTranslation")!)
+    assert.equal(notices.at(-1), "admin.notice.translationStarted:1")
 
     // Back on extraction the step opens on its failures again.
     await click(option(0, "admin.review.posts.extraction1"))

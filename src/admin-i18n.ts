@@ -1306,6 +1306,8 @@ export const adminMessages = {
       `${plural(count, "failure", "failures")} dismissed`,
     "admin.notice.postsQueued": ({ count }: { count: number }) =>
       `${plural(count, "post", "posts")} queued for the next schedule scan`,
+    "admin.notice.postsProcessing": ({ count }: { count: number }) =>
+      `Processing ${plural(count, "post", "posts")} again`,
     "admin.notice.translationsQueued": ({ count }: { count: number }) =>
       `${plural(count, "post", "posts")} queued for the translate step`,
     "admin.notice.schedulePicked": "Schedule image saved",
@@ -1467,7 +1469,8 @@ export const adminMessages = {
     "admin.notice.translationCleared": "Manual translation cleared",
     "admin.notice.translationQueued": "Queued for the translate step",
     "admin.notice.translationNothing": "Everything is already translated",
-    "admin.notice.translationStarted": "Translating {count} items",
+    "admin.notice.translationStarted": ({ count }: { count: number }) =>
+      `Translating ${plural(count, "item", "items")}`,
     "admin.notice.translationWaiting":
       "{count} items queued; the translate step runs after the current run",
     "admin.notice.providerSaved": "Provider saved",
@@ -2781,6 +2784,7 @@ export const adminMessages = {
     "admin.notice.imageReviewed": "标记已保存",
     "admin.notice.periodSaved": "日期已修正",
     "admin.notice.postQueued": "将在下次日程扫描时由 LLM 重新处理",
+    "admin.notice.postsProcessing": "正在重新处理 {count} 条贴文",
     "admin.notice.quoteHidden": "已在公开看板隐藏引用",
     "admin.notice.postHidden": "已在公开页面隐藏这条贴文",
     "admin.notice.postShown": "这条贴文已在公开页面显示",

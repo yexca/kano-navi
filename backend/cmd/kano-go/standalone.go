@@ -117,7 +117,6 @@ func runStandalone(cfg config.Config) int {
 	// The variants step and the Site page's copies status read the archives
 	// under the data directory.
 	run.steps.Variants = &variants.Roots{Data: store.DataRoot()}
-	modules := standaloneModules(store, adminConfig.Mode, secretsKey, run.proxies, run.xOptions.Handles, run.steps.Bilibili)
 	queue := &workflow.Queue{Store: store, Executor: run.executor}
 	defer queue.Close()
 	if err = queue.Recover(context.Background()); err != nil {
@@ -143,6 +142,7 @@ func runStandalone(cfg config.Config) int {
 	defer scheduler.Stop()
 
 	manager := &jobs.QueueManager{Store: store, Queue: queue}
+	modules := standaloneModules(store, adminConfig.Mode, secretsKey, run.proxies, run.xOptions.Handles, run.steps.Bilibili, manager)
 	// The live-status probe has its own operator interval but runs through the
 	// same queue, and only in this process.
 	probe := &workflow.LiveProbe{
@@ -329,9 +329,10 @@ func alertSignals(store *sqlite.Store, run pipeline, key string, keys *keyadmin.
 // standaloneModules attaches the operator feature modules. key is the
 // LLM_SECRETS_KEY that seals provider and proxy credentials; proxies carries
 // the modules' outbound requests. bilibili, when set, reads the Bilibili
-// avatar for profile image discovery over its own proxy route.
-func standaloneModules(store *sqlite.Store, mode, key string, proxies *outboundproxy.Pool, xHandles []string, bilibili *bilisource.Adapter) []httpx.AdminModule {
-	content := contentadmin.Options{HTTPClient: proxies.Client(outboundproxy.AreaMedia), XHandles: xHandles}
+// avatar for profile image discovery over its own proxy route. runs starts
+// the scans that reprocess requests ask for.
+func standaloneModules(store *sqlite.Store, mode, key string, proxies *outboundproxy.Pool, xHandles []string, bilibili *bilisource.Adapter, runs jobs.Manager) []httpx.AdminModule {
+	content := contentadmin.Options{HTTPClient: proxies.Client(outboundproxy.AreaMedia), XHandles: xHandles, Runs: runs}
 	if bilibili != nil {
 		content.BilibiliAccount = bilibili.Options.Account
 		content.BilibiliAvatar = func(ctx context.Context) (string, string, error) {

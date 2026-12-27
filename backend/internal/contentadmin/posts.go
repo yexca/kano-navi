@@ -8,6 +8,8 @@ import (
 	"net/http"
 
 	"github.com/yexca/kano-navi/backend/internal/httpx"
+	"github.com/yexca/kano-navi/backend/internal/jobs"
+	"github.com/yexca/kano-navi/backend/internal/oplog"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
 
@@ -100,8 +102,24 @@ func batchPostIDs(w http.ResponseWriter, r *http.Request) ([]string, bool) {
 	return ids, true
 }
 
-// reprocessPosts queues every listed post that exists for the next
-// extraction run in one transaction; unknown IDs are skipped.
+// startScan starts a schedule scan for the reprocess requests just queued and
+// adds it to the answer. A run that is already active, reported as busy, or a
+// failed start leaves the requests for the next scan.
+func (m *Module) startScan(ctx context.Context, answer map[string]any) {
+	answer["run"], answer["busy"] = nil, false
+	if m.runs == nil {
+		return
+	}
+	result, err := m.runs.Start(ctx, jobs.KindScan, "admin", jobs.Options{})
+	if err != nil {
+		oplog.Failure("schedule scan for reprocess requests not started", err)
+		return
+	}
+	answer["run"], answer["busy"] = result.Job, !result.Accepted
+}
+
+// reprocessPosts queues every listed post that exists for a schedule scan in
+// one transaction and starts one; unknown IDs are skipped.
 func (m *Module) reprocessPosts(w http.ResponseWriter, r *http.Request) {
 	ids, ok := batchPostIDs(w, r)
 	if !ok {
@@ -124,7 +142,11 @@ func (m *Module) reprocessPosts(w http.ResponseWriter, r *http.Request) {
 		writeFailure(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"queued": queued})
+	answer := map[string]any{"queued": queued, "run": nil, "busy": false}
+	if queued > 0 {
+		m.startScan(ctx, answer)
+	}
+	httpx.WriteJSON(w, http.StatusOK, answer)
 }
 
 // dismissPosts dismisses every listed post whose extraction failed in one
@@ -231,7 +253,9 @@ func (m *Module) reprocessPost(w http.ResponseWriter, r *http.Request, postID st
 		writeFailure(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"state": state})
+	answer := map[string]any{"state": state}
+	m.startScan(r.Context(), answer)
+	httpx.WriteJSON(w, http.StatusOK, answer)
 }
 
 var errPostNotFailed = errors.New("post extraction has not failed")

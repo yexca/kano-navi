@@ -13,6 +13,7 @@ import {
 import { useAppSettings } from "@/app-settings"
 import type { ViewProps } from "@/admin"
 import { japanStamp } from "@/admin/format"
+import { runNotice, type Notice } from "@/admin/run-notice"
 import type { AdminPost } from "@/admin/types"
 import {
   Badge,
@@ -180,13 +181,13 @@ function PostRow({
   const { t } = useAppSettings()
   const { api, act } = useAdmin()
   const [busy, setBusy] = useState("")
-  const run = async (
+  const run = async <T,>(
     kind: string,
-    call: () => Promise<unknown>,
-    notice: string,
+    call: () => Promise<T>,
+    notice: Notice<T>,
   ) => {
     setBusy(kind)
-    const result = await act(call, notice)
+    const result = await act(call, notice, { count: 1 })
     setBusy("")
     if (result) onDone()
   }
@@ -275,7 +276,10 @@ function PostRow({
                         ownerType: "post",
                         ids: [post.id],
                       }),
-                    "admin.notice.translationQueued",
+                    runNotice(
+                      "admin.notice.translationStarted",
+                      "admin.notice.translationQueued",
+                    ),
                   )
                 }
               >
@@ -292,7 +296,10 @@ function PostRow({
                   run(
                     "reprocess",
                     () => api.reprocessPost(post.id),
-                    "admin.notice.postQueued",
+                    runNotice(
+                      "admin.notice.postsProcessing",
+                      "admin.notice.postQueued",
+                    ),
                   )
                 }
               >
@@ -380,23 +387,30 @@ function PostsTab({ navigate }: Pick<ViewProps, "navigate">) {
       .map((post) => post.id)
     if (!ids.length) return
     setBusy(action)
-    const count = await act(async () => {
-      if (action === "dismiss") return (await api.dismissPosts(ids)).dismissed
-      if (action === "reprocess") return (await api.reprocessPosts(ids)).queued
-      if (action === "refresh") return (await api.refreshPosts(ids)).queued
-      return (await api.requestTranslations({ ownerType: "post", ids })).queued
+    const done = await act(async () => {
+      if (action === "dismiss") {
+        const { dismissed } = await api.dismissPosts(ids)
+        return { count: dismissed, notice: "admin.notice.postsDismissed" }
+      }
+      if (action === "refresh") {
+        const { queued } = await api.refreshPosts(ids)
+        return { count: queued, notice: "admin.notice.refreshesQueued" }
+      }
+      const reprocess = action === "reprocess"
+      const result = reprocess
+        ? await api.reprocessPosts(ids)
+        : await api.requestTranslations({ ownerType: "post", ids })
+      const notice = reprocess
+        ? runNotice("admin.notice.postsProcessing", "admin.notice.postsQueued")
+        : runNotice(
+            "admin.notice.translationStarted",
+            "admin.notice.translationsQueued",
+          )
+      return { count: result.queued, notice: notice(result) }
     })
     setBusy("")
-    if (count === undefined) return
-    notify(
-      {
-        dismiss: "admin.notice.postsDismissed",
-        reprocess: "admin.notice.postsQueued",
-        refresh: "admin.notice.refreshesQueued",
-        translate: "admin.notice.translationsQueued",
-      }[action],
-      { count },
-    )
+    if (!done) return
+    notify(done.notice, { count: done.count })
     setSelection(new Set())
     anchor.current = null
     await reload()

@@ -91,9 +91,10 @@ source with these
 settings too, frozen on the run: a YouTube push, Run now, a
 [one-off step run](steps-and-timers.md) and the operator's single-video refresh.
 A [manual fetch](manual-fetches.md) reads through its
-method instead. Full syncs (console, MCP, `kano-go sync`) carry no setting
-and run incrementally with the full-sync post cap for X and its related
-accounts and 50 uploads for YouTube.
+method instead. Full syncs (console, MCP, `kano-go sync`) read through the
+saved [method chains](#method-chains) but carry no sync setting: they run
+incrementally with the full-sync post cap for X and its related accounts and
+50 uploads for YouTube.
 
 ### Method chains
 
@@ -137,10 +138,10 @@ source.
 
 Each run freezes its chain in `workflow_runs.source_chain_json`, so a retry
 or recovery reads the same way: timer runs, Run now, YouTube pushes, one-off
-step runs and the [live-status probe](steps-and-timers.md#live-status-probe), which reads the
-YouTube chain. Full syncs and runs stored without a chain read through the
-default. The step result names the method that served each X account in
-`discovery` (`<account>: <method>`, or `none`) and the channel in `listing`,
+step runs, full syncs and the
+[live-status probe](steps-and-timers.md#live-status-probe), which reads the
+YouTube chain. Runs stored without a chain read through the default. The step
+result names the method that served each X account in `discovery` (`<account>: <method>`, or `none`) and the channel in `listing`,
 and lists every method tried, in order, in `tried`: `<method>` for the one
 that served and `<method>: <code>` for the others, each prefixed with the
 account for X.

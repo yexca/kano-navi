@@ -128,9 +128,11 @@ calendar, which opens `#schedule/look-<Monday>`. The uncertain additions
 follow as quiet lines with their reasons, to settle on the calendar beside
 the rest of the week; then the pending images' and suspected cancellations'
 decision cards. Weeks before last week fold under Earlier weeks, and
-undated images form their own group, whose cards set their dates. An image
-or a suspected cancellation is a decision
-card: its left edge takes the state colour (honey
+undated images form their own group, whose cards set their dates. On an
+undated image's card, here and in the list, This is a schedule opens the
+dates form, which saves the dates and then the label: the board lists an
+approved image only by its dates, and the card's Reaches the board badge
+needs both. An image or a suspected cancellation is a decision card: its left edge takes the state colour (honey
 while it needs a decision, leaf once the image reaches the board, neutral
 when rejected), the image or the entry's date sits on the left, and the body
 shows the badges and source link, the model's verdict with a confidence bar,
@@ -162,8 +164,9 @@ names the state (Schedule extraction failed, Extraction uncertain or
 Translation failed) with its icon in the edge colour, the error, when the
 step last tried, the automatic retry or its stop, and a Queued mark while a
 run waits for the post. A failed extraction offers Dismiss beside Process
-again; a translation card offers Translate again, which queues a machine
-pass. The list pages 50 posts at a time.
+again; a translation card offers Translate again. Both queue the post and
+start their run at once when the run queue is free, and the notice says
+whether it started. The list pages 50 posts at a time.
 Each row has a selection box on its left edge, and shift-click selects the range from the last toggled row. A selection
 bar above the list, which sticks under the top bar, selects the whole page
 and applies the state's actions to every selected post in one request:

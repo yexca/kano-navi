@@ -86,29 +86,41 @@ export function SourcePost({
   )
 }
 
-/** Correct an image's dates beside the image and its post, for reference. */
+/** Correct an image's dates beside the image and its post, for reference.
+ * With label, the reason of a schedule label, saving the dates also labels
+ * the image: an undated one never reaches the board. */
 function PeriodDialog({
   image,
+  label,
   onClose,
 }: {
   image: ScheduleImage
+  label?: string
   onClose: (changed?: ScheduleImage) => void
 }) {
   const { t } = useAppSettings()
   const { api, act } = useAdmin()
   const [start, setStart] = useState(image.periodStart || "")
   const [end, setEnd] = useState(image.periodEnd || "")
-  const [reason, setReason] = useState(image.periodReason || "")
+  const [reason, setReason] = useState(image.periodReason || label || "")
   const [busy, setBusy] = useState(false)
   const save = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     setBusy(true)
-    const result = await act(
+    const dated = await act(
       () => api.setImagePeriod(image.id, start, end, reason),
-      "admin.notice.periodSaved",
+      label ? undefined : "admin.notice.periodSaved",
     )
+    // A label that fails leaves the image dated and still waiting for it.
+    const labelled =
+      dated && label
+        ? await act(
+            () => api.reviewImage(image.id, "schedule", reason),
+            "admin.notice.imageReviewed",
+          )
+        : undefined
     setBusy(false)
-    if (result) onClose(result.image)
+    if (dated) onClose((labelled || dated).image)
   }
   return (
     <Modal
@@ -182,7 +194,7 @@ function PeriodDialog({
         <div className="adm-form-actions">
           <Button onClick={() => onClose()}>{t("admin.action.cancel")}</Button>
           <Button type="submit" variant="primary" busy={busy}>
-            {t("admin.action.save")}
+            {t(label ? "admin.review.isSchedule" : "admin.action.save")}
           </Button>
         </div>
       </form>
@@ -190,10 +202,16 @@ function PeriodDialog({
   )
 }
 
+/** The board lists an approved image by its dates, so one without them
+ * stays off it. */
+function onBoard(image: ScheduleImage) {
+  return image.approved && Boolean(image.periodStart)
+}
+
 /** Where an image stands, as the colour of its card's edge. */
 function imageTone(image: ScheduleImage): Tone {
   if (needsReview(image)) return "honey"
-  if (image.approved) return "leaf"
+  if (onBoard(image)) return "leaf"
   return image.manualStatus === "not_schedule" ? "neutral" : "sky"
 }
 
@@ -233,18 +251,15 @@ export function ImageCard({
   const { api, act } = useAdmin()
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState("")
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<"" | "period" | "schedule">("")
   const reasonId = useId()
   const noImage = image.mediaStatus === "none"
+  const reasonFor = (status: string) =>
+    reason.trim() || t(`admin.review.defaultReason.${status}`)
   const review = async (status: string) => {
     setBusy(status)
     const result = await act(
-      () =>
-        api.reviewImage(
-          image.id,
-          status,
-          reason.trim() || t(`admin.review.defaultReason.${status}`),
-        ),
+      () => api.reviewImage(image.id, status, reasonFor(status)),
       "admin.notice.imageReviewed",
     )
     setBusy("")
@@ -275,7 +290,7 @@ export function ImageCard({
         <header className="adm-decision-head">
           <div className="adm-chip-row">
             <StatusBadge status={image.effectiveStatus} />
-            {image.approved ? (
+            {onBoard(image) ? (
               <Badge tone="leaf" icon={Check}>
                 {t("admin.review.approved")}
               </Badge>
@@ -398,7 +413,9 @@ export function ImageCard({
               variant="primary"
               icon={CalendarCheck}
               busy={busy === "schedule"}
-              onClick={() => review("schedule")}
+              onClick={() =>
+                image.periodStart ? review("schedule") : setEditing("schedule")
+              }
             >
               {t("admin.review.isSchedule")}
             </Button>
@@ -414,7 +431,7 @@ export function ImageCard({
               size="sm"
               variant="ghost"
               icon={CalendarRange}
-              onClick={() => setEditing(true)}
+              onClick={() => setEditing("period")}
             >
               {t("admin.review.fixPeriod")}
             </Button>
@@ -445,9 +462,13 @@ export function ImageCard({
       {editing ? (
         <PeriodDialog
           image={image}
+          label={editing === "schedule" ? reasonFor("schedule") : undefined}
           onClose={(changed) => {
-            setEditing(false)
-            if (changed) onChanged(changed)
+            setEditing("")
+            if (!changed) return
+            if (editing === "schedule" && changed.manualStatus === "schedule")
+              setReason("")
+            onChanged(changed)
           }}
         />
       ) : null}

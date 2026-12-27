@@ -449,7 +449,7 @@ func withLogin(counts, login map[string]any) map[string]any {
 }
 
 // bilibiliRecent reads the account's newest uploads at most once per
-// interval through the run's chain (the default chain for a full sync).
+// interval through the run's chain.
 // During a backoff only the official client's listing, another service, is
 // read, so no timer or manual run can drive Bilibili's captcha. A failed
 // read is recorded, not retried: the next run after the interval or backoff
@@ -560,11 +560,10 @@ func (s *SourceSteps) bilibiliDynamics(ctx context.Context, in StepInput) (Attem
 }
 
 // shopSales reads the shop's sale periods: the newest products through the
-// run's chain (the default chain for a full sync) on a timed read, the whole
-// catalog for the operator's read-all fetch. During a 429's Retry-After it is
-// skipped without a request. A failure is recorded, not retried after the
-// run, and changes no entry; a later method that served makes the run
-// partial.
+// run's chain on a timed read, the whole catalog for the operator's read-all
+// fetch. During a 429's Retry-After it is skipped without a request. A
+// failure is recorded, not retried after the run, and changes no entry; a
+// later method that served makes the run partial.
 func (s *SourceSteps) shopSales(ctx context.Context, in StepInput) (AttemptResult, error) {
 	state, err := s.Store.ShopState(ctx)
 	if err != nil {

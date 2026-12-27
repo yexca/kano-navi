@@ -18,6 +18,13 @@ import {
   type Message,
   type RequestOptions,
 } from "@/admin/api"
+import {
+  noticeKey,
+  type Notice,
+  type PostReprocessResult,
+  type PostsReprocessResult,
+  type TranslationRequestResult,
+} from "@/admin/run-notice"
 import type {
   AlertChannelInput,
   AlertDelivery,
@@ -72,7 +79,6 @@ import type {
   TranslationLocale,
   TranslationOwner,
   TranslationQueue,
-  TranslationRequestResult,
   TranslationSummary,
   AdminTranslation,
   VariantStatus,
@@ -361,12 +367,12 @@ function createClient(run: Runner, slow: Runner) {
     posts: (filters: Record<string, any>) =>
       get<Page<AdminPost>>(`/posts${query(filters)}`),
     reprocessPost: (id: string) =>
-      send<{ state: unknown }>("POST", `/posts/${enc(id)}/reprocess`, {}),
+      send<PostReprocessResult>("POST", `/posts/${enc(id)}/reprocess`, {}),
     dismissPost: (id: string) =>
       send<{ state: unknown }>("POST", `/posts/${enc(id)}/dismiss`, {}),
-    /** Queue up to 200 posts for the next schedule scan at once. */
+    /** Queue up to 200 posts for a schedule scan at once. */
     reprocessPosts: (ids: string[]) =>
-      send<{ queued: number }>("POST", "/posts/reprocess", { ids }),
+      send<PostsReprocessResult>("POST", "/posts/reprocess", { ids }),
     /** Dismiss the failed extractions among up to 200 posts. */
     dismissPosts: (ids: string[]) =>
       send<{ dismissed: number }>("POST", "/posts/dismiss", { ids }),
@@ -829,18 +835,18 @@ export function useAdminData() {
   }, [api, fail, signedOut])
 
   /**
-   * Run an operator action, report its outcome and return its result, or
-   * undefined when it failed.
+   * Run an operator action, report its outcome, which may depend on the
+   * result, and return its result, or undefined when it failed.
    */
   const act = useCallback(
     async <T>(
       work: () => Promise<T>,
-      success?: string,
+      success?: Notice<T>,
       values?: Record<string, any>,
     ): Promise<T | undefined> => {
       try {
         const result = await work()
-        if (success) notify(success, values)
+        if (success) notify(noticeKey(success, result), values)
         // Review counts and the queue badge follow the change at once.
         void refreshOverview().catch(() => {})
         return result

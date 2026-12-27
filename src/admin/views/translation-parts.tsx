@@ -3,6 +3,7 @@ import { Languages, RotateCcw, Save, TriangleAlert, X } from "lucide-react"
 
 import { useAppSettings } from "@/app-settings"
 import { formatRelative } from "@/admin/format"
+import { runNotice } from "@/admin/run-notice"
 import type {
   AdminTranslation,
   AdminTranslationLocale,
@@ -275,7 +276,11 @@ export function TranslationEditor({
     setBusy(true)
     const result = await act(
       () => api.requestTranslations({ ownerType: owner, ids: [id] }),
-      "admin.notice.translationQueued",
+      runNotice(
+        "admin.notice.translationStarted",
+        "admin.notice.translationQueued",
+      ),
+      { count: 1 },
     )
     setBusy(false)
     if (result) changed({ ...current, requested: true })

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/yexca/kano-navi/backend/internal/digest"
 	"github.com/yexca/kano-navi/backend/internal/httpx"
+	"github.com/yexca/kano-navi/backend/internal/jobs"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
 
@@ -1057,6 +1059,61 @@ func TestPostReprocessRequest(t *testing.T) {
 	f.post("/posts/unknown/reprocess", map[string]any{}).expect(t, http.StatusNotFound, "post_not_found")
 	if f.text(`SELECT CAST(COUNT(*) AS TEXT) FROM post_llm_states`) != "1" {
 		t.Fatal("an unknown post must not create state")
+	}
+}
+
+// scanStarts is a run manager that only records the kinds it starts.
+type scanStarts struct {
+	jobs.Manager
+	kinds []string
+	busy  bool
+	err   error
+}
+
+func (s *scanStarts) Start(_ context.Context, kind, triggeredBy string, _ jobs.Options) (jobs.StartResult, error) {
+	s.kinds = append(s.kinds, kind+"/"+triggeredBy)
+	if s.err != nil {
+		return jobs.StartResult{}, s.err
+	}
+	return jobs.StartResult{Accepted: !s.busy, Job: &jobs.Job{ID: "synthetic-run"}}, nil
+}
+
+func TestReprocessStartsAScanWhenTheQueueIsFree(t *testing.T) {
+	f := newFixture(t, true)
+	f.exec(`INSERT INTO posts(id,source,text,published_at,url) VALUES('p1','x','synthetic','2026-10-01T00:00:00.000Z','https://x.com/synthetic/status/1')`)
+	single := func() result { return f.post("/posts/p1/reprocess", map[string]any{}) }
+	bulk := func(id string) result { return f.post("/posts/reprocess", map[string]any{"ids": []string{id}}) }
+	check := func(got result, run any, busy bool) {
+		t.Helper()
+		got.expect(t, http.StatusOK, "")
+		started, _ := got.json["run"].(map[string]any)
+		if got.json["busy"] != busy || (run == nil) != (started == nil) || (run != nil && started["id"] != run) {
+			t.Fatalf("run=%v busy=%v: %s", run, busy, got.raw)
+		}
+		if f.text(`SELECT CAST(reprocess_requested AS TEXT) FROM post_llm_states WHERE post_id='p1'`) != "1" {
+			t.Fatal("the request was not queued")
+		}
+	}
+
+	runs := &scanStarts{}
+	f.module.runs = runs
+	check(single(), "synthetic-run", false)
+	check(bulk("p1"), "synthetic-run", false)
+	runs.busy = true
+	check(single(), "synthetic-run", true)
+	check(bulk("p1"), "synthetic-run", true)
+	// A scan that cannot start keeps the request for the next one.
+	runs.err = errors.New("synthetic")
+	check(single(), nil, false)
+	check(bulk("p1"), nil, false)
+	if want := strings.Repeat("scan/admin ", 6); strings.Join(runs.kinds, " ")+" " != want {
+		t.Fatalf("starts=%v", runs.kinds)
+	}
+	// A request that queues nothing starts nothing.
+	check(bulk("unknown"), nil, false)
+	f.post("/posts/unknown/reprocess", map[string]any{}).expect(t, http.StatusNotFound, "post_not_found")
+	if len(runs.kinds) != 6 {
+		t.Fatalf("starts=%v", runs.kinds)
 	}
 }
 

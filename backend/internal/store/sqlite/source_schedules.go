@@ -371,8 +371,8 @@ func (s *Store) SourceScheduleSync(ctx context.Context) (map[string]SourceSync, 
 	return out, nil
 }
 
-// SourceScheduleChains is the chain of each X, YouTube and Bilibili schedule, which
-// every run with a source step reads through, except a full sync.
+// SourceScheduleChains is the method chain of each source schedule that has
+// one, which every run with a source step reads through.
 func (s *Store) SourceScheduleChains(ctx context.Context) (map[string]SourceChain, error) {
 	schedules, err := s.SourceSchedules(ctx, SourceScheduleMinMinutes)
 	if err != nil {

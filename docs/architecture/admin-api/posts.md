@@ -10,9 +10,9 @@ Reading and editing posts and external posts.
 | `GET /posts/settings`            |                                                                                                                       | `{showDeleted}`                  |
 | `PUT /posts/settings`            | `{showDeleted}`                                                                                                       | `{showDeleted}`                  |
 | `PUT /posts/{id}/visibility`     | `{visibility}`                                                                                                        | `{state}`                        |
-| `POST /posts/{id}/reprocess`     | `{route?}`                                                                                                            | `{state}`                        |
+| `POST /posts/{id}/reprocess`     | `{route?}`                                                                                                            | `{state, run, busy}`             |
 | `POST /posts/{id}/dismiss`       | none                                                                                                                  | `{state}`; `409 post_not_failed` |
-| `POST /posts/reprocess`          | `{ids}`                                                                                                               | `{queued}`                       |
+| `POST /posts/reprocess`          | `{ids}`                                                                                                               | `{queued, run, busy}`            |
 | `POST /posts/dismiss`            | `{ids}`                                                                                                               | `{dismissed}`                    |
 | `POST /posts/refresh`            | `{ids}`                                                                                                               | `{queued}`                       |
 | `PUT /posts/{id}/schedule-image` | `{index, reason, start?, end?}`                                                                                       | `{image}`                        |
@@ -50,7 +50,11 @@ the automatic scan tries it again, or `llmRetryStopped: true` once the scan
 no longer retries its current input (see
 [Failure backoff](../sources/extraction.md#extraction-failure-backoff)). Both stay
 `null`/`false` for other posts and for a post with a queued reprocess request,
-which runs regardless. `POST /posts/{id}/reprocess` clears the backoff.
+which runs regardless. `POST /posts/{id}/reprocess` clears the backoff and,
+like the bulk route when it queued any, starts a schedule scan as `run` when
+the run queue is free. `busy: true` means the requests wait for the next scan
+and `run` is the run that holds the queue; `run` is `null` when no scan could
+start, which leaves them waiting too.
 `POST /posts/{id}/dismiss` turns a `failed` extraction into `dismissed` and
 stops its automatic retries (see
 [Failure backoff](../sources/extraction.md#extraction-failure-backoff)); any other state

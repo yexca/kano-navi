@@ -19,6 +19,7 @@ import {
 
 import { useAppSettings } from "@/app-settings"
 import { japanStamp } from "@/admin/format"
+import { runNotice, type Notice } from "@/admin/run-notice"
 import type { AdminPost, AdminPostImage } from "@/admin/types"
 import { Badge, Button, IconButton, Modal, StatusBadge } from "@/admin/ui"
 import { useAdmin } from "@/admin/use-admin-data"
@@ -476,13 +477,13 @@ export function PostActions({
   const { t } = useAppSettings()
   const { api, act } = useAdmin()
   const [busy, setBusy] = useState<"" | "reprocess" | "refresh">("")
-  const run = async (
+  const run = async <T,>(
     kind: "reprocess" | "refresh",
-    call: () => Promise<unknown>,
-    notice: string,
+    call: () => Promise<T>,
+    notice: Notice<T>,
   ) => {
     setBusy(kind)
-    const result = await act(call, notice)
+    const result = await act(call, notice, { count: 1 })
     setBusy("")
     if (result) onDone()
   }
@@ -490,7 +491,7 @@ export function PostActions({
     run(
       "reprocess",
       () => api.reprocessPost(post.id),
-      "admin.notice.postQueued",
+      runNotice("admin.notice.postsProcessing", "admin.notice.postQueued"),
     )
   const refresh = () =>
     run("refresh", () => api.refreshPost(post.id), "admin.notice.refreshQueued")

@@ -1166,13 +1166,6 @@ export interface TranslationSummary {
   locales: TranslationLocale[]
 }
 
-export interface TranslationRequestResult {
-  queued: number
-  run: Run | null
-  /** The queue was busy; the requests wait for the next translate step. */
-  busy: boolean
-}
-
 export interface AdminVideo {
   id: string
   source: string

@@ -1,6 +1,23 @@
 # Unreleased
 
 <details>
+<summary><strong>Operator console</strong></summary>
+
+- **Sync everything** reads each source through the method order saved on the
+  Sources page, as its timer and **Run now** do. It used the built-in order,
+  so it could start with a Bilibili list the saved order leaves for last, or
+  skip an X API fallback the saved order turns on. MCP full syncs and
+  `kano-go sync` do the same.
+- **This is a schedule** on an image without dates asks for the dates first,
+  then labels it. The image used to leave the Review queue marked as reaching
+  the board while the board left it out.
+- **Process again** starts a schedule scan at once when nothing else runs,
+  instead of waiting for the next one. Its notice and the one of **Translate
+  again** say whether the work started or waits.
+
+</details>
+
+<details>
 <summary><strong>Synchronization and extraction</strong></summary>
 
 - An upcoming YouTube premiere is recognized before it airs even when the Data

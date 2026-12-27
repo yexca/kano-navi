@@ -174,6 +174,36 @@ func TestStartFreezesStepRunWindowsAndSync(t *testing.T) {
 	}
 }
 
+func TestFullSyncFreezesTheSavedChainsAndNoSyncSetting(t *testing.T) {
+	m, _, _ := newManager(t)
+	ctx := context.Background()
+	schedule, err := m.Store.SourceScheduleFor(ctx, "bilibili", sqlite.SourceScheduleMinMinutes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schedule.Chain = sqlite.SourceChain{Methods: []sqlite.ChainMethod{{ID: "app", Enabled: true}, {ID: "list"}, {ID: "dynamics", Enabled: true}}}
+	if _, err = m.Store.SaveSourceSchedule(ctx, schedule, sqlite.SourceScheduleMinMinutes, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	job := mustStart(t, m, KindSync, "admin", Options{})
+	waitDone(t, m, job.ID)
+	run, err := m.Store.GetWorkflowRun(ctx, job.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := run.SourceChain["bilibili"]; !reflect.DeepEqual(got.Enabled(), []string{"app", "dynamics"}) {
+		t.Fatalf("bilibili chain=%+v", got)
+	}
+	for _, source := range sqlite.ChainSources {
+		if _, frozen := run.SourceChain[source]; !frozen {
+			t.Fatalf("%s has no frozen chain: %+v", source, run.SourceChain)
+		}
+	}
+	if len(run.SourceSync) != 0 || len(job.FetchWindows) != 0 {
+		t.Fatalf("a full sync carries read settings: sync=%v windows=%v", run.SourceSync, job.FetchWindows)
+	}
+}
+
 func TestStartReportsBusyQueueAndCancelReleasesIt(t *testing.T) {
 	m, steps, _ := newManager(t)
 	ctx := context.Background()

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/yexca/kano-navi/backend/internal/httpx"
+	"github.com/yexca/kano-navi/backend/internal/jobs"
 	"github.com/yexca/kano-navi/backend/internal/store/sqlite"
 )
 
@@ -36,6 +37,9 @@ type Options struct {
 	// BilibiliAccount is the configured Bilibili account's mid, surfaced in
 	// Account Avatars as one of Kano's own accounts.
 	BilibiliAccount string
+	// Runs starts the schedule scan a reprocess request asks for. Without it
+	// the request waits for the next scan.
+	Runs jobs.Manager
 }
 
 // Module implements httpx.AdminModule.
@@ -51,6 +55,8 @@ type Module struct {
 	bilibiliAvatar func(context.Context) (string, string, error)
 	// bilibiliAccount is Options.BilibiliAccount.
 	bilibiliAccount string
+	// runs is Options.Runs.
+	runs jobs.Manager
 	// selectMu serializes selected-file replacement with its metadata update.
 	selectMu sync.Mutex
 }
@@ -59,7 +65,7 @@ var _ httpx.AdminModule = (*Module)(nil)
 
 // New builds the content admin module over an opened store.
 func New(store *sqlite.Store, opts Options) *Module {
-	m := &Module{store: store, db: store.DB(), dataRoot: store.DataRoot(), now: opts.Now, assetsDir: opts.PublicAssetsDir, xHandles: append([]string{}, opts.XHandles...), bilibiliAvatar: opts.BilibiliAvatar, bilibiliAccount: opts.BilibiliAccount}
+	m := &Module{store: store, db: store.DB(), dataRoot: store.DataRoot(), now: opts.Now, assetsDir: opts.PublicAssetsDir, xHandles: append([]string{}, opts.XHandles...), bilibiliAvatar: opts.BilibiliAvatar, bilibiliAccount: opts.BilibiliAccount, runs: opts.Runs}
 	if m.now == nil {
 		m.now = time.Now
 	}

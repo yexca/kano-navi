@@ -101,7 +101,7 @@ func (m *QueueManager) Start(ctx context.Context, kind, triggeredBy string, opti
 		if err != nil {
 			return StartResult{}, err
 		}
-		definition.SourceChain, err = m.sourceChain(ctx, definition.Steps, definition.FetchWindows)
+		definition.SourceChain, err = sourceChain(ctx, m.Store, definition.Steps, definition.FetchWindows)
 		if err != nil {
 			return StartResult{}, err
 		}
@@ -111,7 +111,7 @@ func (m *QueueManager) Start(ctx context.Context, kind, triggeredBy string, opti
 		// The probe reads through YouTube's chain: without its api method it
 		// makes no Data API call.
 		definition := sqlite.WorkflowDefinition{ID: sqlite.AdhocLiveWorkflow, Steps: []string{StepLive}}
-		if definition.SourceChain, err = m.sourceChain(ctx, definition.Steps, nil); err != nil {
+		if definition.SourceChain, err = sourceChain(ctx, m.Store, definition.Steps, nil); err != nil {
 			return StartResult{}, err
 		}
 		run, err = m.Queue.SubmitDefinition(ctx, definition, trigger, nil)
@@ -126,7 +126,11 @@ func (m *QueueManager) Start(ctx context.Context, kind, triggeredBy string, opti
 		run, err = m.Queue.SubmitDefinition(ctx, sqlite.WorkflowDefinition{ID: sqlite.AdhocScanWorkflow, Steps: []string{"schedule"}}, trigger, nil)
 	default:
 		source = "manual"
-		run, err = m.Queue.SubmitDefinition(ctx, sqlite.WorkflowDefinition{ID: sqlite.AdhocSyncWorkflow, Steps: append([]string{}, StepOrder...)}, trigger, nil)
+		definition, definitionErr := FullSync(ctx, m.Store)
+		if definitionErr != nil {
+			return StartResult{}, definitionErr
+		}
+		run, err = m.Queue.SubmitDefinition(ctx, definition, trigger, nil)
 	}
 	if errors.Is(err, sqlite.ErrWorkflowBusy) {
 		active, _ := m.Active(ctx)
@@ -177,11 +181,18 @@ func (m *QueueManager) sourceSync(ctx context.Context, definition sqlite.Workflo
 	return out, nil
 }
 
+// FullSync is the run of every catalog step, for the console, MCP and the
+// sync command. Its sources read through the method chains their schedules
+// order, but carry no sync setting and keep the full-sync caps.
+func FullSync(ctx context.Context, store *sqlite.Store) (sqlite.WorkflowDefinition, error) {
+	chains, err := sourceChain(ctx, store, StepOrder, nil)
+	return sqlite.WorkflowDefinition{ID: sqlite.AdhocSyncWorkflow, Steps: slices.Clone(StepOrder), SourceChain: chains}, err
+}
+
 // sourceChain freezes the method chain each source step without a window
 // reads through, as its source schedule orders it. A manual
-// fetch names its own method; full syncs, scans and the other kinds never
-// get here and read through the default chains.
-func (m *QueueManager) sourceChain(ctx context.Context, steps []string, windows map[string]history.Window) (map[string]sqlite.SourceChain, error) {
+// fetch names its own method.
+func sourceChain(ctx context.Context, store *sqlite.Store, steps []string, windows map[string]history.Window) (map[string]sqlite.SourceChain, error) {
 	var chains map[string]sqlite.SourceChain
 	out := map[string]sqlite.SourceChain{}
 	for _, step := range steps {
@@ -191,7 +202,7 @@ func (m *QueueManager) sourceChain(ctx context.Context, steps []string, windows 
 		}
 		if chains == nil {
 			var err error
-			if chains, err = m.Store.SourceScheduleChains(ctx); err != nil {
+			if chains, err = store.SourceScheduleChains(ctx); err != nil {
 				return nil, err
 			}
 		}

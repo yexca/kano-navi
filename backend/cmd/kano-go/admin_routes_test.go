@@ -32,7 +32,7 @@ func TestEveryModuleRouteRequiresASession(t *testing.T) {
 		t.Fatal(err)
 	}
 	const key = "synthetic-secrets-key-0123456789"
-	modules := standaloneModules(store, "production", key, outboundproxy.NewPool(store.DB(), key), []string{"kano_example"}, nil)
+	modules := standaloneModules(store, "production", key, outboundproxy.NewPool(store.DB(), key), []string{"kano_example"}, nil, nil)
 	modules = append(modules, websub.NewAdmin(store, websub.New("UCAAAAAAAAAAAAAAAAAAAAAA", http.DefaultClient, nil), key, true))
 	modules = append(modules, alerts.NewAdmin(alerts.New(alerts.Options{Store: store, Key: key})))
 	modules = append(modules, totpadmin.New(store, key, auth))

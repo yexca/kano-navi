@@ -172,7 +172,11 @@ func runSync(database string) int {
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
 	defer cancel()
-	reserved, err := run.executor.PrepareDefinition(ctx, sqlite.WorkflowDefinition{ID: sqlite.AdhocSyncWorkflow, Steps: append([]string{}, jobs.StepOrder...)}, workflow.TriggerOperator, "", nil)
+	definition, err := jobs.FullSync(ctx, store)
+	if err != nil {
+		return failWith("synchronization could not be started", err, 1)
+	}
+	reserved, err := run.executor.PrepareDefinition(ctx, definition, workflow.TriggerOperator, "", nil)
 	if errors.Is(err, sqlite.ErrWorkflowBusy) {
 		return fail("another synchronization is already running", 1)
 	}

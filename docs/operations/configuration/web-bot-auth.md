@@ -111,8 +111,8 @@ everything, MCP) keep that setting for X and read 50 YouTube uploads at most. Ea
 its runs use `X_API_BEARER_TOKEN` and `YOUTUBE_API_KEY`: the X API only as a
 fallback behind its gate and daily cap, the YouTube Data API only while the
 chain enables it ([method chains](../../architecture/workflows/source-schedules.md#method-chains)).
-Full syncs read through the default chains, which leave the X API off, and
-no timed read turns a credential into a date search
+Full syncs read through the same chains, and no timed read or full sync turns
+a credential into a date search
 ([source schedules](../../architecture/workflows/source-schedules.md#source-schedules)).
 
 The backend (`kano-go`) reads `.env` from its working directory; variables

@@ -79,9 +79,9 @@ the source row but never its merge columns.
 
 Every stored post has an LLM processing state. Failed, skipped, and uncertain
 attempts remain visible to operators, and `POST /api/admin/posts/:id/reprocess`
-queues a forced pass that bypasses the successful-result cache. The automatic
-scan consumes queued posts even when they no longer match the current keyword
-heuristic; a missing provider or queue target or a pending image keeps the reprocess request
+queues a forced pass that bypasses the successful-result cache and starts a
+schedule scan when the run queue is free. The automatic scan consumes queued
+posts even when they no longer match the current keyword heuristic; a missing provider or queue target or a pending image keeps the reprocess request
 pending,
 while a provider failure consumes it and starts the failure backoff over. A
 request made while the post's model call runs stays queued for the next scan
