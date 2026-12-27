@@ -112,21 +112,30 @@ other's place; releases are never compared this way.
   YouTube release of the same date once that event exists: from a premiere's
   reservation, or for an ordinary upload from an X post linking it. Its
   title is compared without the words that only say that something of Kano's
-  comes out and when (such as 明日, 投稿, 楽曲, 歌ってみた and her name).
+  comes out, when, and as what kind of version (such as 明日, 投稿, 楽曲,
+  オリジナル曲, 歌ってみた, acoustic, feat and her name).
   - A title that still names a work, such as 「『結び』歌ってみた」, merges
     into the release that names it too (`merge_reason` `rule_g:title`), and
-    waits while a waiting room's placeholder title hides the work. A name too
-    short to tell from other words (one character, digits, or kana that read
-    as particles, such as 唄, 39 or はな) counts where a title puts its work, in
-    quotation brackets or before the slash that sets off the artist, and
-    matches only a whole part of the release's title.
+    waits while a waiting room's placeholder title hides the work. The name
+    stands in quotation brackets or before the slash that sets off the artist;
+    a title with neither names all its remaining words. A quoted series, as in
+    『〇〇』OP主題歌, is not the work.
+  - One of the two titles has to say every name of the other, so works that
+    share only an artist, a featured singer, a series or a kind of version stay
+    apart. Of several releases the surest match is the target: the name as a
+    whole phrase of the title, then among other words, then inside them, such
+    as アクエリオン in 創聖のアクエリオン. A release whose own name is only a part
+    of a quoted one is another work.
+  - A name too short to tell from other words (one character, digits, or kana
+    that read as particles, such as 唄, 39 or はな) counts only in the place of a
+    work's name, and matches only a whole phrase of the release's title.
   - A title that names none but says something is uploaded, such as
     「明日投稿の楽曲」, merges into the only YouTube release of the day
     (`rule_g:only_release`), unless their content labels differ. Uploads may
     come out together, so with several it stays unmerged.
-  - A title worded as a sale or a streaming release (such as 発売, 配信,
-    リリース or アルバム) never merges: a single and its music video are two
-    releases.
+  - A title worded as a sale, an audio or a streaming release (such as 発売,
+    配信, リリース, アルバム, EP, 音源, ストリーミング or Spotify) never merges: a
+    single and its music video are two releases.
 
 After every rule, an entry whose target is itself merged away goes on to
 the final target, whichever rules made the two merges (an X notice Rule D
@@ -153,7 +162,12 @@ so no merge points at a merged event.
   opening date, and its `merge_reason` is `rule_c:sale_period`. Because the
   target covers the merged sale, the surviving entry shows the whole period.
 - A cancellation overlay (`llm_suspected` or `manual_confirmed`)
-  on either side freezes the current decision.
+  on either side freezes the current decision. No rule merges another entry
+  into one kept merged that way, so a new announcement stays visible instead
+  of ending behind the cancelled event. An entry that a cancelled target keeps
+  merged still counts as a stream of its date, which then has no only stream
+  for Rule A, and as one its post lists for Rule F. A cancelled entry follows
+  its target when a later rule merges that away.
 
 ### Several candidates
 

@@ -259,6 +259,101 @@ func TestReconcileExclusions(t *testing.T) {
 	}
 }
 
+// No rule merges a new entry into one that a cancelled target keeps merged
+// away, so the new one stays visible instead of ending behind the cancelled one.
+func TestNoRuleMergesIntoAFrozenDuplicate(t *testing.T) {
+	bilibili := func(id string) string {
+		return `source_item_id='` + id + `',platform='bilibili',platforms='["bilibili"]'`
+	}
+	for _, tt := range []struct {
+		name, frozen, target string
+		setup                func(*mergeFixture)
+		later                func(*mergeFixture)
+	}{
+		{name: "rule A by title", frozen: "a1", target: "ya|rule|rule_b:youtube_start",
+			setup: func(f *mergeFixture) {
+				f.add("a1", "x", "歌枠リレー", "2026-10-25", "20:00", "stream")
+				f.add("ya", "youtube", "お歌の時間", "2026-10-25", "20:00", "stream")
+			},
+			later: func(f *mergeFixture) {
+				f.add("n1", "x", "歌枠リレー", "2026-10-25", "", "stream")
+				f.add("n2", "x", "雑談", "2026-10-25", "12:00", "stream")
+			}},
+		{name: "rule A by the only stream", frozen: "a1", target: "ya|rule|rule_b:youtube_start",
+			setup: func(f *mergeFixture) {
+				f.add("a1", "x", "歌枠", "2026-10-25", "20:00", "stream")
+				f.add("ya", "youtube", "お歌の時間", "2026-10-25", "20:00", "stream")
+			},
+			later: func(f *mergeFixture) { f.add("n1", "x", "コラボ", "2026-10-25", "", "stream") }},
+		{name: "rule D", frozen: "a1", target: "ya|rule|rule_e:simulcast",
+			setup: func(f *mergeFixture) {
+				f.add("a1", "bilibili", "直播", "2026-10-25", "20:00", "stream", bilibili("a1"), `platforms_inferred=1`)
+				f.add("ya", "youtube", "歌枠", "2026-10-25", "20:00", "stream")
+			},
+			later: func(f *mergeFixture) {
+				f.add("n1", "x", "ビリビリで配信", "2026-10-25", "20:00", "stream", bilibili("n1"))
+			}},
+		{name: "rule C", frozen: "a1", target: "ya|rule|rule_c:sale_period",
+			setup: func(f *mergeFixture) {
+				f.add("a1", "x", "コラボTシャツ 受注締切", "2026-10-25", "", "sale", `ends_on='2026-10-25'`)
+				f.add("ya", "x", "コラボTシャツ 受注", "2026-10-20", "", "sale", `ends_on='2026-10-25'`)
+			},
+			later: func(f *mergeFixture) {
+				f.add("n1", "x", "コラボTシャツ 本日まで", "2026-10-25", "", "sale", `ends_on='2026-10-25'`)
+			}},
+	} {
+		for _, overlay := range []string{"llm_suspected", "manual_confirmed"} {
+			t.Run(tt.name+" "+overlay, func(t *testing.T) {
+				f := newMergeFixture(t)
+				tt.setup(f)
+				f.reconcile()
+				f.expect(map[string]string{tt.frozen: tt.target})
+				f.exec(`UPDATE events SET cancellation_status=?,cancellation_reason='synthetic' WHERE id='ya'`, overlay)
+				tt.later(f)
+				for range 2 {
+					if counts := f.reconcile(); counts.Changed() {
+						t.Errorf("counts=%+v", counts)
+					}
+					f.expect(map[string]string{tt.frozen: tt.target, "n1": unmerged})
+				}
+				if shown := f.calendarIDs(); !shown["n1"] || shown[tt.frozen] {
+					t.Errorf("public = %v", shown)
+				}
+			})
+		}
+	}
+}
+
+// A cancelled duplicate keeps its merge and follows its target when a later
+// rule merges that away, so it never points at a merged event.
+func TestACancelledDuplicateFollowsItsTarget(t *testing.T) {
+	f := newMergeFixture(t)
+	f.add("n1", "x", "歌枠", "2026-10-25", "", "stream")
+	f.add("a1", "x", "歌枠", "2026-10-25", "20:00", "stream")
+	f.reconcile()
+	f.expect(map[string]string{"n1": "a1|rule|rule_a:title"})
+	f.exec(`UPDATE events SET cancellation_status='llm_suspected' WHERE id='n1'`)
+	f.add("ya", "youtube", "お歌の時間", "2026-10-25", "20:00", "stream")
+	// It is no stream of the day beside its target.
+	f.add("n2", "x", "コラボ", "2026-10-25", "", "stream")
+	want := map[string]string{"n1": "ya|rule|rule_a:title", "n2": "ya|rule|rule_a:only_stream", "a1": "ya|rule|rule_b:youtube_start", "ya": unmerged}
+	f.reconcile()
+	f.expect(want)
+	if counts := f.reconcile(); counts.Changed() || counts.Kept != 3 {
+		t.Errorf("a second run: %+v", counts)
+	}
+	f.expect(want)
+	// What a cancelled target keeps merged is decided, however many other
+	// streams the date has.
+	f.exec(`UPDATE events SET cancellation_status='llm_suspected' WHERE id='ya'`)
+	f.add("a2", "x", "ゲーム", "2026-10-25", "12:00", "stream")
+	f.add("a3", "x", "雑談", "2026-10-25", "23:00", "stream")
+	if counts := f.reconcile(); counts.Changed() || counts.Ambiguous != 0 {
+		t.Errorf("beside a cancelled target: %+v", counts)
+	}
+	f.expect(want)
+}
+
 func TestReconcileIsIdempotentAndReleasesLostTargets(t *testing.T) {
 	f := newMergeFixture(t)
 	ctx := context.Background()

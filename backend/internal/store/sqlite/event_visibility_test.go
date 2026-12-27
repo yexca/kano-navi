@@ -25,10 +25,11 @@ func (f *mergeFixture) evidence(eventID, source, itemID string) {
 		VALUES (?,?,?,?,'2026-10-01T00:00:00.000Z','2026-10-01T00:00:00.000Z')`, eventID, source, itemID, "key-"+eventID)
 }
 
-func (f *mergeFixture) publicIDs() map[string]bool {
+// calendarIDs are the events of the merge tests' dates that the public calendar
+// lists, cancelled ones included.
+func (f *mergeFixture) calendarIDs() map[string]bool {
 	f.t.Helper()
-	ctx := context.Background()
-	page, err := f.s.GetCalendarPage(ctx, "2026-10-19", "2026-10-31", 1, 100)
+	page, err := f.s.GetCalendarPage(context.Background(), "2026-10-19", "2026-10-31", 1, 100)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -39,6 +40,13 @@ func (f *mergeFixture) publicIDs() map[string]bool {
 	if int(page.Total) != len(calendar) {
 		f.t.Errorf("calendar total %d lists %d items", page.Total, len(calendar))
 	}
+	return calendar
+}
+
+func (f *mergeFixture) publicIDs() map[string]bool {
+	f.t.Helper()
+	ctx := context.Background()
+	calendar := f.calendarIDs()
 	dashboard, err := f.s.GetDashboard(ctx, 7, mergeNow)
 	if err != nil {
 		f.t.Fatal(err)

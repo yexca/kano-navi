@@ -87,8 +87,105 @@ func TestAShortWorkNameIsNotUnnamed(t *testing.T) {
 	}
 	// A quoted phrase, an hour and a date name no work.
 	for _, title := range []string{"「明日、歌を投稿します」", "「19時」動画投稿", "12/26 歌ってみた投稿", "19時/20時に動画投稿"} {
-		if names, short := releaseNames(title), shortNames(title); len(names)+len(short) != 0 {
-			t.Errorf("%s names %v %v", title, names, short)
+		if placed, words := placedWorks(title), releaseNames(title); len(placed)+len(words) != 0 {
+			t.Errorf("%s names %v %v", title, placed, words)
+		}
+	}
+}
+
+// Words two titles share beside their works' names, such as a featured singer,
+// an artist or what kind of version it is, never merge different works, and the
+// release of the same work is chosen when both come out that day.
+func TestSharedWordsDoNotMakeOneWork(t *testing.T) {
+	for _, tt := range []struct{ line, target, other string }{
+		{"『結び』feat.初音ミク 歌ってみた投稿", "結び feat.初音ミク / 鹿乃まほろ cover.", "星空 feat.GUMI / 鹿乃まほろ cover."},
+		{"結び feat.GUMI 明日投稿", "結び feat.GUMI - 鹿乃まほろ cover.", "星空 feat.GUMI - 鹿乃まほろ cover."},
+		{"オリジナル曲『結び』投稿", "【オリジナル曲】結び", "【オリジナル曲】星空"},
+		{"オリジナル曲「結び」作詞作曲：鹿乃まほろ MV公開", "結び / 鹿乃まほろ（作詞作曲：鹿乃まほろ）", "星空 / 鹿乃まほろ（作詞作曲：鹿乃まほろ）"},
+		{"glow acoustic cover", "glow acoustic cover. 鹿乃まほろ", "心拍数#0822 acoustic cover. 鹿乃まほろ"},
+		{"『結び』full ver.投稿", "結び full ver. / 鹿乃まほろ", "星空 full ver. / 鹿乃まほろ"},
+		// Words no list knows.
+		{"『結び』ピアノアレンジ投稿", "結び ピアノアレンジ / 鹿乃まほろ cover.", "星空 ピアノアレンジ / 鹿乃まほろ cover."},
+		{"結び（EGOIST）明日投稿", "結び（EGOIST） - 鹿乃まほろ cover.", "Departures（EGOIST） - 鹿乃まほろ cover."},
+		{"アイドル - YOASOBI / 鹿乃まほろ cover", "アイドル（YOASOBI） - 鹿乃まほろ cover.", "群青 - YOASOBI / 鹿乃まほろ cover."},
+		{"『プロジェクト』収録『結び』歌ってみた投稿", "結び / 鹿乃まほろ cover.", "『プロジェクト』『星空』歌ってみた"},
+		{"『プロジェクト』ED 結び 歌ってみた投稿", "『プロジェクト』ED 結び / 鹿乃まほろ cover.", "『プロジェクト』OP 星空 / 鹿乃まほろ cover."},
+		{"『プロジェクト』EDテーマ『結び』歌ってみた投稿", "結び / 鹿乃まほろ cover.", "【プロジェクト】星空 / 鹿乃まほろ cover."},
+		{"『プロジェクト』新曲 結び MV公開", "【プロジェクト】結び / 鹿乃まほろ", "【プロジェクト】星空 / 鹿乃まほろ"},
+		{"『プロジェクト』コラボ曲 結び MV公開", "結び / 鹿乃まほろ", "『プロジェクト』コラボ曲 星空 / 鹿乃まほろ"},
+		{"『唄』（EGOIST）歌ってみた投稿", "唄（EGOIST） - 鹿乃まほろ cover.", "Departures（EGOIST） - 鹿乃まほろ cover."},
+		// One word of a name is not the name.
+		{"『Sweet Devil』歌ってみた投稿", "Sweet Devil / 鹿乃まほろ cover.", "Sweet Magic / 鹿乃まほろ cover."},
+		{"『星空のディスタンス』投稿", "星空のディスタンス / 鹿乃まほろ cover.", "星空 / 鹿乃まほろ cover."},
+		// Generic words inside a name do not cut it.
+		{"『Discover』カバー投稿", "Discover / 鹿乃まほろ cover.", "Disco / 鹿乃まほろ cover."},
+		{"『Fullmoon』投稿", "Fullmoon / 鹿乃まほろ cover.", "Moon / 鹿乃まほろ cover."},
+		{"『Full Moon』投稿", "Full Moon / 鹿乃まほろ cover.", "Moon / 鹿乃まほろ cover."},
+		{"『Feather』投稿", "Feather / 鹿乃まほろ cover.", "Her / 鹿乃まほろ cover."},
+		{"Forever 明日投稿", "Forever / 鹿乃まほろ cover.", "Fore / 鹿乃まほろ cover."},
+		// Nor is a part of another word.
+		{"『Rain』投稿", "Rain / 鹿乃まほろ cover.", "Train / 鹿乃まほろ cover."},
+		{"『ハロ』投稿", "ハロ / 鹿乃まほろ cover.", "ハロー / 鹿乃まほろ cover."},
+		{"アイの歌 明日投稿", "アイの歌 / 鹿乃まほろ cover.", "アイドル / 鹿乃まほろ cover."},
+		{"人生の歌を投稿します", "人生の歌 / 鹿乃まほろ cover.", "人生というもの / 鹿乃まほろ cover."},
+	} {
+		t.Run(tt.line, func(t *testing.T) {
+			f := newMergeFixture(t)
+			f.add("n1", "x", tt.line, "2026-10-25", "", "release")
+			f.add("ya", "youtube", tt.other, "2026-10-25", "20:00", "release")
+			if counts := f.reconcile(); counts.Merged != 0 || counts.Ambiguous != 0 {
+				t.Errorf("beside another work: %s %+v", f.state("n1"), counts)
+			}
+			f.add("yb", "youtube", tt.target, "2026-10-25", "21:00", "release")
+			if counts := f.reconcile(); counts.Ambiguous != 0 {
+				t.Errorf("counts=%+v", counts)
+			}
+			f.expect(map[string]string{"n1": "yb|rule|rule_g:title"})
+		})
+	}
+}
+
+// How posts name the work or its artist without its full title: each line still
+// finds its release beside another one of the day.
+func TestALooselyNamedWorkFindsItsRelease(t *testing.T) {
+	for _, tt := range []struct{ line, target string }{
+		{"Departures 歌いました 明日投稿", "Departures～あなたにおくるアイの歌～（EGOIST） - 鹿乃まほろ cover."},
+		{"明日は結びを歌った動画を投稿します", "結び / 鹿乃まほろ cover."},
+		{"『アクエリオン』歌ってみた投稿", "創聖のアクエリオン（Example） - 鹿乃まほろ cover."},
+		{"「いちごいちえCelebration」MV公開", "鹿乃まほろ「いちごいちえ Celebration」Music Video"},
+		{"「結び」歌ってみたのShorts動画", "結び short cover ver."},
+		{"Exampleさんの曲を投稿します", "結び（Example） - 鹿乃まほろ cover."},
+		{"『プロジェクト』OP 結び 歌いました 動画投稿", "結び - 鹿乃まほろ cover."},
+		{"『プロジェクト』新曲MV公開", "【プロジェクト】結び / 鹿乃まほろ"},
+		{"「歌ってみた」結び（Example）投稿", "「歌ってみた」結び - Example / 鹿乃まほろ cover."},
+		{"こまつくりーずの歌動画投稿", "結び / こまつくりーず"},
+		{"「200万回再生」結び 歌動画投稿", "結び - 鹿乃まほろ cover."},
+		{"12/26 結び / 鹿乃まほろ cover", "【歌ってみた】結び【鹿乃まほろ】"},
+		// The sharp sign of music stands for a number sign.
+		{"『心拍数♯0822』歌ってみた投稿", "心拍数#0822 acoustic cover. 鹿乃まほろ"},
+		// The whole name counts before a longer one that contains it.
+		{"『星空』投稿", "星空 / 鹿乃まほろ cover."},
+	} {
+		t.Run(tt.line, func(t *testing.T) {
+			f := newMergeFixture(t)
+			f.add("n1", "x", tt.line, "2026-10-25", "", "release")
+			f.add("ya", "youtube", "星空のディスタンス（Someone） - 鹿乃まほろ cover.", "2026-10-25", "20:00", "release")
+			f.add("yb", "youtube", tt.target, "2026-10-25", "21:00", "release")
+			f.reconcile()
+			f.expect(map[string]string{"n1": "yb|rule|rule_g:title"})
+		})
+	}
+}
+
+// Words that only say what kind of upload it is name no work.
+func TestUploadsOfAKindNameNoWork(t *testing.T) {
+	for _, title := range []string{"オリジナル曲を投稿します", "明日オリジナル楽曲のMV公開", "acoustic cover投稿", "full ver. 明日公開", "ショート動画投稿しました"} {
+		f := newMergeFixture(t)
+		f.add("n1", "x", title, "2026-10-25", "", "release")
+		f.add("ya", "youtube", "結び / 鹿乃まほろ cover.", "2026-10-25", "20:00", "release")
+		f.reconcile()
+		if state := f.state("n1"); state != "ya|rule|rule_g:only_release" {
+			t.Errorf("%s: %s", title, state)
 		}
 	}
 }
@@ -99,6 +196,13 @@ func TestReleasesRuleGKeepsApart(t *testing.T) {
 		{name: "another work", title: "『結び』歌ってみた 明日投稿"},
 		{name: "a distribution release", title: "「Departures」配信リリース"},
 		{name: "an album", title: "Departures 収録アルバム発売"},
+		{name: "a streaming release", title: "「Departures」ストリーミング解禁"},
+		{name: "an audio release", title: "「Departures」音源公開"},
+		{name: "an EP", title: "1st EP「Departures」公開"},
+		{name: "an EP written as one word", title: "2ndEP「Departures」公開"},
+		{name: "an EP of no work", title: "新EP公開"},
+		{name: "Spotify", title: "「Departures」Spotifyで公開"},
+		{name: "Apple Music", title: "「Departures」Apple Musicで公開"},
 		{name: "a new song without upload wording", title: "新曲、あした。予定！"},
 		{name: "another platform", title: "明日投稿の楽曲", options: `platforms='["bilibili"]',platform='bilibili'`},
 		{name: "other content", title: "明日動画を投稿します", options: `tag='game'`},
@@ -125,5 +229,19 @@ func TestReleasesRuleGKeepsApart(t *testing.T) {
 				t.Fatalf("merged %s: %+v", f.state("n1"), counts)
 			}
 		})
+	}
+}
+
+// Letters that spell a product inside another word, or number an episode, do
+// not make an upload a product.
+func TestProductWordsInsideOthersStayUploads(t *testing.T) {
+	for _, title := range []string{"「Departures」deep ver.投稿", "「Departures」step by step 動画投稿", "Ep.3「Departures」動画投稿", "ep 3「Departures」動画投稿"} {
+		f := newMergeFixture(t)
+		f.add("n1", "x", title, "2026-10-25", "", "release")
+		f.add("ya", "youtube", "Departures（EGOIST） - 鹿乃まほろ cover.", "2026-10-25", "20:00", "release")
+		f.reconcile()
+		if state := f.state("n1"); state != "ya|rule|rule_g:title" {
+			t.Errorf("%s: %s", title, state)
+		}
 	}
 }

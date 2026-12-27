@@ -54,19 +54,22 @@ func nearestStream(s mergeEvent, matches []mergeEvent) []mergeEvent {
 // but either merges into an operator's entry of the same time. The newest post
 // decides the time, since a later post moves an announced start. An entry
 // hidden by its posts takes no part: kept, it would show what the operator hid
-// or Kano deleted, in place of the entry readers see. day holds the events of
-// one Japan date.
+// or Kano deleted, in place of the entry readers see. One a cancellation keeps
+// merged away only counts as what its post lists. day holds the events of one
+// Japan date.
 func planSameTimeMerges(day []mergeEvent, desired, reasons map[string]string) {
 	for _, source := range []string{"x", "bilibili"} {
-		open := []mergeEvent{}
+		open, announced := []mergeEvent{}, []mergeEvent{}
 		for _, e := range day {
 			if e.stream() && e.timed() && !e.hidden && !e.overlay() && e.ruleOwned() && desired[e.id] == "" &&
 				(e.source == source || e.source == "manual") {
-				open = append(open, e)
+				announced = append(announced, e)
+				if !e.frozen {
+					open = append(open, e)
+				}
 			}
 		}
 		slices.SortStableFunc(open, func(a, b mergeEvent) int { return b.posted.Compare(a.posted) })
-		announced := slices.Clone(open)
 		for len(open) > 0 {
 			newest := open[0]
 			same := []mergeEvent{newest}
@@ -105,7 +108,7 @@ func planSameTimeMerges(day []mergeEvent, desired, reasons map[string]string) {
 // different platforms, and each is the nearest its post lists to the other. A
 // post that lists two streams means two, so at most one of them is the other
 // post's, and neither when both are equally near. announced holds every entry
-// Rule F compares.
+// Rule F compares and those a cancellation keeps merged away.
 func sameStream(a, b mergeEvent, announced []mergeEvent) bool {
 	return a.item != b.item && a.start.Sub(b.start).Abs() <= mergeStartTolerance && !platformsConflict(a, b) &&
 		nearestOfPost(a, b, announced) && nearestOfPost(b, a, announced)

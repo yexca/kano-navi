@@ -76,7 +76,7 @@ func (c MergeCounts) Changed() bool {
 
 type mergeEvent struct {
 	id, source, title, startsOn, eventType, precision, provenance, cancellation string
-	mergedInto, mergeSource                                                     string
+	mergedInto, mergeSource, mergeReason                                        string
 	// tag is the calendar label of the entry; an X notice may carry one that
 	// the YouTube event it merges into does not.
 	tag       string
@@ -106,6 +106,9 @@ type mergeEvent struct {
 	// held events hold a merge another owner made, such as an operator's;
 	// merging them away would chain that merge behind a hidden event.
 	held bool
+	// frozen events keep the rule merge they have because of a cancellation
+	// overlay on either side of it (see markFrozen).
+	frozen bool
 }
 
 func (e mergeEvent) stream() bool { return e.eventType == "stream" || e.eventType == "member" }
@@ -251,13 +254,33 @@ func (e mergeEvent) notice() bool {
 		(e.stream() || e.eventType == "release" || e.eventType == "event" && e.precision == "exact")
 }
 
+// markFrozen marks the events whose rule merge a cancellation overlay, on them
+// or on their target, keeps as it is. They stay hidden behind that target, so
+// no rule may move them or merge another event into them. A protected event is
+// never left merged away.
+func markFrozen(events []mergeEvent) {
+	cancelled := map[string]bool{}
+	for _, e := range events {
+		cancelled[e.id] = e.overlay()
+	}
+	for i, e := range events {
+		events[i].frozen = e.mergeSource == MergeSourceRule && e.mergedInto != "" && !e.protected() &&
+			(e.overlay() || cancelled[e.mergedInto])
+	}
+}
+
 // movable events may be merged away. An operator's decision, including an
 // undone merge, keeps the event where it is.
-func movable(e mergeEvent) bool { return !e.overlay() && !e.protected() && e.ruleOwned() }
+func movable(e mergeEvent) bool {
+	return !e.overlay() && !e.frozen && !e.protected() && e.ruleOwned()
+}
 
 // receivable events may receive a merge. An event hidden by a decision the
-// reconciler does not own cannot; a manual or locked event can.
-func receivable(e mergeEvent) bool { return !e.overlay() && (e.ruleOwned() || e.mergedInto == "") }
+// reconciler does not own or may not change cannot; a manual or locked event
+// can.
+func receivable(e mergeEvent) bool {
+	return !e.overlay() && !e.frozen && (e.ruleOwned() || e.mergedInto == "")
+}
 
 // compatible lets a generic stream merge into a members-only stream, which a
 // YouTube title or an operator can classify more specifically.
@@ -296,9 +319,10 @@ func noticeCompatible(source, target mergeEvent) bool {
 //     period covers its own (see planSaleMerges).
 //
 // Manual or locked events, and events holding another owner's merge, are
-// never merged away, so no merge points at a merged event. Events with a cancellation
-// overlay, and merges into an overlaid target, keep their current state.
-// Several plausible targets leave the event unmerged. Rule-owned decisions
+// never merged away, so no merge points at a merged event. Events with a
+// cancellation overlay, and merges into an overlaid target, keep their current
+// state, and nothing merges into an event kept hidden that way. Several
+// plausible targets leave the event unmerged. Rule-owned decisions
 // are recomputed from the current rows, so the step is idempotent and a merge
 // whose basis disappeared is released.
 func (s *Store) ReconcileEventMerges(ctx context.Context, now time.Time) (MergeCounts, error) {
@@ -349,11 +373,6 @@ func (s *Store) ReconcileEventMerges(ctx context.Context, now time.Time) (MergeC
 			current = event.mergedInto
 		}
 		target := desired[event.id]
-		// A cancellation overlay freezes the decision on either side of it,
-		// but a protected event is never left merged away.
-		if !event.protected() && (event.overlay() || current != "" && byID[current].overlay()) {
-			target = current
-		}
 		if target != "" {
 			targets[event.id] = target
 		}
@@ -457,7 +476,7 @@ func inheritsTag(to mergeEvent, tag string) bool {
 func loadMergeEvents(ctx context.Context, tx *sql.Tx, from, to string) ([]mergeEvent, error) {
 	// A sale period counts in the window by its close date too, so a long
 	// period that opened before the window still meets its reminders.
-	rows, err := tx.QueryContext(ctx, `SELECT id,source,title,starts_on,COALESCE(starts_at,''),time_precision,COALESCE(event_type,'event'),COALESCE(tag,''),COALESCE(tag_source,''),provenance,manual_locked,COALESCE(cancellation_status,'none'),COALESCE(merged_into,''),COALESCE(merge_source,''),
+	rows, err := tx.QueryContext(ctx, `SELECT id,source,title,starts_on,COALESCE(starts_at,''),time_precision,COALESCE(event_type,'event'),COALESCE(tag,''),COALESCE(tag_source,''),provenance,manual_locked,COALESCE(cancellation_status,'none'),COALESCE(merged_into,''),COALESCE(merge_source,''),COALESCE(merge_reason,''),
 		EXISTS(SELECT 1 FROM events m WHERE m.merged_into=events.id AND m.deleted_at IS NULL AND COALESCE(m.merge_source,'')<>?),
 		COALESCE(ends_on,''),ends_at IS NOT NULL,COALESCE(url,''),platform,platforms,COALESCE(platforms_inferred,0),`+goneEventSQL+`,`+hiddenEventSQL("events", eventLastingEvidenceSQL)+`,
 		COALESCE(source_item_id,''),COALESCE((SELECT p.published_at FROM posts p WHERE p.id=events.source_item_id),'')
@@ -472,7 +491,7 @@ func loadMergeEvents(ctx context.Context, tx *sql.Tx, from, to string) ([]mergeE
 		var startsAt, precision, posted string
 		var locked, held, endsTime, inferred int
 		var platform, platforms sql.NullString
-		if err = rows.Scan(&e.id, &e.source, &e.title, &e.startsOn, &startsAt, &precision, &e.eventType, &e.tag, &e.tagSource, &e.provenance, &locked, &e.cancellation, &e.mergedInto, &e.mergeSource, &held, &e.endsOn, &endsTime, &e.url, &platform, &platforms, &inferred, &e.gone, &e.hidden, &e.item, &posted); err != nil {
+		if err = rows.Scan(&e.id, &e.source, &e.title, &e.startsOn, &startsAt, &precision, &e.eventType, &e.tag, &e.tagSource, &e.provenance, &locked, &e.cancellation, &e.mergedInto, &e.mergeSource, &e.mergeReason, &held, &e.endsOn, &endsTime, &e.url, &platform, &platforms, &inferred, &e.gone, &e.hidden, &e.item, &posted); err != nil {
 			return nil, err
 		}
 		var room bool
@@ -489,6 +508,7 @@ func loadMergeEvents(ctx context.Context, tx *sql.Tx, from, to string) ([]mergeE
 		}
 		events = append(events, e)
 	}
+	markFrozen(events)
 	return events, rows.Err()
 }
 
@@ -505,8 +525,9 @@ func parseMergeInstant(value string) (time.Time, bool) {
 }
 
 // planMerges computes the rule-owned target of every event from the rows
-// alone, ignoring earlier rule decisions. It returns the targets, their
-// reasons and the number of events left unmerged because of ambiguity.
+// alone, ignoring earlier rule decisions but the frozen ones, which it keeps
+// (see markFrozen). It returns the targets, their reasons and the number of
+// events left unmerged because of ambiguity.
 func planMerges(events []mergeEvent) (map[string]string, map[string]string, int) {
 	desired, reasons := map[string]string{}, map[string]string{}
 	ambiguous := 0
@@ -639,8 +660,7 @@ func planMerges(events []mergeEvent) (map[string]string, map[string]string, int)
 				ambiguous++
 			// Without a title the only timed stream is the target, unless it
 			// is a Bilibili stream and the date-only entry is not.
-			case len(dateOnly) == 1 && len(timed) == 1 && len(targets) == 1 && compatible(s, timed[0]) &&
-				(timed[0].platform != "bilibili" || s.platform == "bilibili"):
+			case len(dateOnly) == 1 && len(timed) == 1 && len(targets) == 1 && onlyStream(s, timed[0], list):
 				desired[s.id], reasons[s.id] = timed[0].id, mergeReasonOnly
 			default:
 				ambiguous++
@@ -658,6 +678,7 @@ func planMerges(events []mergeEvent) (map[string]string, map[string]string, int)
 			delete(reasons, id)
 		}
 	}
+	keepFrozen(events, desired, reasons)
 	// No merge chains: an entry whose target is merged away itself goes on
 	// to the final target, whichever rules made the two merges.
 	for id, target := range desired {
@@ -674,6 +695,24 @@ func planMerges(events []mergeEvent) (map[string]string, map[string]string, int)
 		desired[id] = target
 	}
 	return desired, reasons, ambiguous
+}
+
+// onlyStream reports whether s, the only date-only entry of a day, may merge
+// without a shared title into t, the only timed stream left. A stream that a
+// cancellation keeps merged away still counts as one of the day's, since s may
+// announce that one.
+func onlyStream(s, t mergeEvent, day []mergeEvent) bool {
+	return compatible(s, t) && (t.platform != PlatformBilibili || s.platform == PlatformBilibili) &&
+		!slices.ContainsFunc(day, func(e mergeEvent) bool { return e.frozen && !e.overlay() && e.stream() })
+}
+
+// keepFrozen carries the frozen merges over into the plan.
+func keepFrozen(events []mergeEvent, desired, reasons map[string]string) {
+	for _, e := range events {
+		if e.frozen {
+			desired[e.id], reasons[e.id] = e.mergedInto, e.mergeReason
+		}
+	}
 }
 
 // planSaleMerges is Rule C: an automatic sale merges into the sale of the

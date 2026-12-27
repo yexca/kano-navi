@@ -272,6 +272,70 @@ func TestRuleFLeavesOutEntriesHiddenByTheirPosts(t *testing.T) {
 	}
 }
 
+// A cancellation of the target freezes the merges into it. An entry hidden that
+// way takes no part in Rule F, so a new announcement of the same time never
+// disappears behind it, however much more the hidden entry says.
+func TestRuleFLeavesOutEntriesFrozenBehindACancellation(t *testing.T) {
+	const ruleB, ruleF = "|rule|rule_b:youtube_start", "|rule|rule_f:same_time"
+	for _, overlay := range []string{"llm_suspected", "manual_confirmed"} {
+		t.Run(overlay, func(t *testing.T) {
+			f := newMergeFixture(t)
+			stream := func(id, title, day, clock, posted string, options ...string) {
+				t.Helper()
+				f.add(id, "x", title, day, clock, "stream", options...)
+				f.post(id, "x", posted)
+			}
+			// Merged into a YouTube event, and into another post's entry.
+			stream("a1", "歌枠", "2026-10-25", "20:00", "10:00", `tag='song'`)
+			f.add("ya", "youtube", "歌枠", "2026-10-25", "20:00", "stream")
+			stream("b1", "雑談", "2026-10-26", "20:00", "10:00", `tag='talk'`)
+			stream("b2", "雑談", "2026-10-26", "20:00", "11:00", `tag='talk'`)
+			// The post of a frozen entry still lists two streams, so another
+			// post's entry nearer to the frozen one is not the other stream.
+			stream("c1", "歌枠", "2026-10-27", "20:00", "10:00", `source_item_id='plan',source_key=id`)
+			stream("c2", "雑談", "2026-10-27", "20:35", "10:00", `source_item_id='plan',source_key=id`)
+			f.add("yc", "youtube", "歌枠", "2026-10-27", "20:00", "stream")
+			want := map[string]string{"a1": "ya" + ruleB, "b1": "b2" + ruleF, "c1": "yc" + ruleB, "c2": unmerged}
+			f.reconcile()
+			f.expect(want)
+			f.exec(`UPDATE events SET cancellation_status=?,cancellation_reason='synthetic' WHERE id IN ('ya','b2','yc')`, overlay)
+			stream("a3", "このあと配信", "2026-10-25", "20:00", "20:00")
+			stream("b3", "このあと配信", "2026-10-26", "20:00", "20:00")
+			stream("c3", "このあと配信", "2026-10-27", "20:10", "20:00")
+			for _, id := range []string{"a3", "b3", "c3"} {
+				want[id] = unmerged
+			}
+			check := func() {
+				t.Helper()
+				f.expect(want)
+				if shown := f.calendarIDs(); !shown["a3"] || !shown["b3"] || !shown["c3"] || shown["a1"] || shown["b1"] || shown["c1"] {
+					t.Errorf("public = %v", shown)
+				}
+				if counts := f.reconcile(); counts.Changed() {
+					t.Errorf("a second run changed %+v", counts)
+				}
+				f.expect(want)
+			}
+			if counts := f.reconcile(); counts.Changed() {
+				t.Errorf("counts=%+v", counts)
+			}
+			check()
+			// A chain that is already stored is undone.
+			for id, into := range map[string]string{"a3": "a1", "b3": "b1"} {
+				f.exec(`UPDATE events SET merged_into=?,merge_source='rule',merge_reason='rule_f:same_time' WHERE id=?`, into, id)
+			}
+			if counts := f.reconcile(); counts.Released != 2 {
+				t.Errorf("counts=%+v", counts)
+			}
+			check()
+			// Without the cancellation the new entry is the same stream again.
+			f.exec(`UPDATE events SET cancellation_status='none',cancellation_reason=NULL`)
+			f.reconcile()
+			f.expect(map[string]string{"a1": "ya" + ruleB, "a3": "ya" + ruleB, "b1": "b2" + ruleF, "b3": "b2" + ruleF, "c3": "yc" + ruleB})
+		})
+	}
+}
+
 // What Rule F keeps apart.
 func TestStreamsRuleFKeepsApart(t *testing.T) {
 	f := newMergeFixture(t)

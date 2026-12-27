@@ -104,7 +104,7 @@ linters:
         text: "complexity 65 of func `applyDashboardProjection`"
       - path: internal/store/sqlite/event_merge\.go$
         linters: [gocyclo]
-        text: "complexity 86 of func `planMerges`"
+        text: "complexity 84 of func `planMerges`"
       - path: internal/store/sqlite/history_sync\.go$
         linters: [gocyclo]
         text: 'complexity 70 of func `\(\*Store\)\.WriteHistoryPage`'

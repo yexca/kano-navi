@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	mergeTitleSeparators = regexp.MustCompile(`[\s「」『』【】〔〕()（）［］\[\]〈〉《》<>＜＞・:：,.，。、!?！？~〜～\-—_/／|｜#＃♪☆★◆◇■□●○*＊&＆+＋×]+`)
+	mergeTitleSeparators = regexp.MustCompile(`[\s「」『』【】〔〕()（）［］\[\]〈〉《》<>＜＞・:：,.，。、!?！？~〜～\-—_/／|｜#＃♯♪☆★◆◇■□●○*＊&＆+＋×]+`)
 	// Words that describe the medium rather than the activity.
 	mergeGenericWords = []string{"生配信", "配信", "生放送", "放送", "予定", "youtube", "live", "stream"}
 	// Words and counts that every sale title uses, such as 受注, 締切 or
