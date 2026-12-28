@@ -19,6 +19,7 @@ const groups = {
     "frontend-lint": "Lint the TypeScript frontend, scripts, and tests",
     typecheck: "Check the TypeScript frontend, scripts, and tests",
     "docs-check": "Check local Markdown links",
+    "test-doc-links": "Test the Markdown link check",
     "sensitive-check": "Scan workspace source for sensitive information",
     "test-sensitive": "Test scanner behavior",
     "pattern-check": "Check request owners and file sizes against the baseline",

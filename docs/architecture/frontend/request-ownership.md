@@ -38,7 +38,9 @@ and components and shared primitives never call `fetch`:
 
 The
 [pattern ratchet](../../development/testing/validation.md#pattern-ratchet)
-enforces the list of `fetch` callers; a new owner needs a reviewed reason there.
+enforces the list of files that send requests: the transports, the
+once-per-load readers and `snapshot-sync.ts`, which opens the revision stream.
+A new owner needs a reviewed reason there.
 
 Reuse the existing state and request patterns. Shared primitives must remain
 independent of dashboard, history, and admin features. Extract cohesive

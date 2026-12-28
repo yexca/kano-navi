@@ -2,28 +2,9 @@ import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
-const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))
-const repositoryRoot = path.resolve(scriptDirectory, "..")
+import { repositoryFiles, repositoryRoot } from "./check-sensitive.ts"
+
 const externalTargetPattern = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu
-
-function normalizePath(file: string): string {
-  return file.replaceAll("\\", "/")
-}
-
-function markdownFiles(directory: string, relativeDirectory = ""): string[] {
-  const files: string[] = []
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    const relativePath = normalizePath(path.join(relativeDirectory, entry.name))
-    if (entry.isDirectory()) {
-      files.push(
-        ...markdownFiles(path.join(directory, entry.name), relativePath),
-      )
-    } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
-      files.push(relativePath)
-    }
-  }
-  return files
-}
 
 function decode(value: string): string {
   try {
@@ -49,17 +30,40 @@ function linkTarget(
   return { file: decode(file), fragment }
 }
 
+// Blanks fenced code blocks, keeping every line break so positions still name
+// the same line.
+function withoutFences(text: string): string {
+  let fence = ""
+  return text
+    .split(/\r?\n/u)
+    .map((line) => {
+      // Backticks after a backtick marker make the line inline code.
+      const marker = /^\s*(`{3,}(?=[^`]*$)|~{3,})(.*)$/u.exec(line)
+      if (fence) {
+        const closes = marker?.[1].startsWith(fence) && !marker[2].trim()
+        if (closes) fence = ""
+        return ""
+      }
+      if (!marker) return line
+      fence = marker[1]
+      return ""
+    })
+    .join("\n")
+}
+
+// Blanks inline code, which may wrap within a paragraph.
+function withoutInlineCode(text: string): string {
+  return text.replace(
+    /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?(?<!`)\1(?!`)/gu,
+    (code) => code.replace(/[^\n]/gu, " "),
+  )
+}
+
 // GitHub-style heading anchors of a Markdown file.
-const anchorCache = new Map<string, Set<string>>()
-function headingAnchors(file: string): Set<string> {
-  const cached = anchorCache.get(file)
-  if (cached) return cached
+function headingAnchors(text: string): Set<string> {
   const anchors = new Set<string>()
   const counts = new Map<string, number>()
-  let fenced = false
-  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/u)) {
-    if (/^\s*(```|~~~)/u.test(line)) fenced = !fenced
-    if (fenced) continue
+  for (const line of withoutFences(text).split("\n")) {
     const heading = /^#{1,6}\s+(.*?)\s*#*\s*$/u.exec(line)
     if (!heading) continue
     const slug = heading[1]
@@ -72,74 +76,82 @@ function headingAnchors(file: string): Set<string> {
     counts.set(slug, count + 1)
     anchors.add(count ? `${slug}-${count}` : slug)
   }
-  anchorCache.set(file, anchors)
   return anchors
 }
 
-export function checkMarkdownLinks() {
-  const files = [
-    "README.md",
-    "README.zh-CN.md",
-    "README.ja.md",
-    "backend/README.md",
-    ...markdownFiles(path.join(repositoryRoot, "docs"), "docs"),
-    ".github/SECURITY.md",
-    "AGENTS.md",
-    "backend/AGENTS.md",
-    "src/AGENTS.md",
-    "scripts/AGENTS.md",
-    ...(fs.existsSync(path.join(repositoryRoot, ".claude/skills"))
-      ? markdownFiles(
-          path.join(repositoryRoot, ".claude/skills"),
-          ".claude/skills",
-        )
-      : []),
-  ]
-    .filter((file, index, all) => all.indexOf(file) === index)
-    .filter((file) => fs.existsSync(path.resolve(repositoryRoot, file)))
-  const missing = []
+const linkPatterns = [
+  // [text](target), an image, or an image inside a link. The text may wrap.
+  /\]\((?<target>[^)]+)\)/gu,
+  // The definition of a reference link: [label]: target. [^1]: is a footnote.
+  /^ {0,3}\[(?!\^)[^\]\n]+\]:[ \t]*(?<target>\S+)/gmu,
+  // <a href="target">, <img src="target">.
+  /<[a-z][^<>]*?\s(?:href|src)\s*=\s*(?<quote>["'])(?<target>.*?)\k<quote>/giu,
+]
+
+// The targets of a Markdown text with their 1-based lines, in reading order.
+export function markdownLinks(
+  text: string,
+): Array<{ line: number; target: string }> {
+  const prose = withoutInlineCode(withoutFences(text))
+  return linkPatterns
+    .flatMap((pattern) => [...prose.matchAll(pattern)])
+    .sort((a, b) => a.index - b.index)
+    .map((match) => ({
+      line: prose.slice(0, match.index).split("\n").length,
+      target: match.groups?.target ?? "",
+    }))
+}
+
+// Checks every Markdown file Git can see.
+export function checkMarkdownLinks({
+  root = repositoryRoot,
+  log = console.log,
+  error = console.error,
+}: {
+  root?: string
+  log?: (message: string) => void
+  error?: (message: string) => void
+} = {}): number {
+  const files = repositoryFiles(root).filter(
+    (file) => /\.md$/iu.test(file) && fs.existsSync(path.resolve(root, file)),
+  )
+  const anchors = new Map<string, Set<string>>()
+  const hasAnchor = (file: string, fragment: string) => {
+    const known =
+      anchors.get(file) ?? headingAnchors(fs.readFileSync(file, "utf8"))
+    anchors.set(file, known)
+    return known.has(fragment)
+  }
+  const missing: string[] = []
   let linksChecked = 0
-  const linkPattern = /!?\[[^\]]*\]\(([^)]+)\)/gu
 
   for (const file of files) {
-    const contents = fs.readFileSync(path.resolve(repositoryRoot, file), "utf8")
-    for (const [index, line] of contents.split(/\r?\n/u).entries()) {
-      linkPattern.lastIndex = 0
-      for (const match of line.matchAll(linkPattern)) {
-        const target = linkTarget(match[1])
-        if (target === null) continue
-        linksChecked += 1
-        const fullTarget = target.file
-          ? path.resolve(
-              path.dirname(path.resolve(repositoryRoot, file)),
-              target.file,
-            )
-          : path.resolve(repositoryRoot, file)
-        const shown = target.fragment
-          ? `${target.file}#${target.fragment}`
-          : target.file
-        if (!fs.existsSync(fullTarget)) {
-          missing.push({ file, line: index + 1, target: shown })
-        } else if (
-          target.fragment &&
+    const fullPath = path.resolve(root, file)
+    for (const link of markdownLinks(fs.readFileSync(fullPath, "utf8"))) {
+      const target = linkTarget(link.target)
+      if (target === null) continue
+      linksChecked += 1
+      const fullTarget = target.file
+        ? path.resolve(path.dirname(fullPath), target.file)
+        : fullPath
+      if (
+        !fs.existsSync(fullTarget) ||
+        (target.fragment &&
           fullTarget.toLowerCase().endsWith(".md") &&
-          !headingAnchors(fullTarget).has(target.fragment)
-        ) {
-          missing.push({ file, line: index + 1, target: shown })
-        }
+          !hasAnchor(fullTarget, target.fragment))
+      ) {
+        const fragment = target.fragment ? `#${target.fragment}` : ""
+        missing.push(`- ${file}:${link.line}: ${target.file}${fragment}`)
       }
     }
   }
 
   if (missing.length > 0) {
-    console.error(
-      `Documentation link check found ${missing.length} missing target(s):`,
-    )
-    for (const item of missing)
-      console.error(`- ${item.file}:${item.line}: ${item.target}`)
+    error(`Documentation link check found ${missing.length} missing target(s):`)
+    for (const item of missing) error(item)
     return 1
   }
-  console.log(
+  log(
     `Documentation link check passed (${files.length} Markdown file(s), ${linksChecked} local link(s)).`,
   )
   return 0

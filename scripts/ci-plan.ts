@@ -45,11 +45,12 @@ const frontendJobs: Job[] = ["frontend", "docker"]
 
 // The files under scripts/ and the planned jobs that run them. Style always
 // runs, and it formats every script and runs the scanner, pattern ratchet,
-// planner and shard tests.
+// link check, planner and shard tests.
 // The frontend build type-checks every TypeScript script, so each one selects
 // Frontend. An unlisted script selects every job.
 export const scriptJobs: Record<string, Job[]> = {
   "check-doc-links.ts": ["frontend"],
+  "check-doc-links.test.ts": ["frontend"],
   // Style and Frontend run it before their Node checks.
   "check-node.ts": ["frontend"],
   "check-patterns.ts": ["frontend"],

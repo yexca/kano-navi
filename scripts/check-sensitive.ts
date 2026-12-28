@@ -33,13 +33,28 @@ const knownTokenPatterns = [
   /\bAKIA[0-9A-Z]{16}\b/gu,
   /\bAIza[0-9A-Za-z_-]{30,}\b/gu,
   /\bsk_(?:live|test)_[A-Za-z0-9]{16,}\b/gu,
+  // Model provider keys: a named kind (sk-proj-, sk-ant-, sk-or-) or plain.
+  /\bsk-(?:proj|svcacct|admin|ant|or)-[A-Za-z0-9_-]{20,}/gu,
+  /\bsk-[A-Za-z0-9]{32,}\b/gu,
+  // A Telegram bot token, alone or in a Bot API address.
+  /(?<!\d)\d{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/gu,
+  // The Bilibili login cookie's value; fixtures start theirs with "synthetic".
+  /(?<![A-Za-z0-9])SESSDATA["']?\s*[:=]\s*["'`]?(?!synthetic)(?=[A-Za-z0-9%*,_-]*\d)[A-Za-z0-9%*,_-]{16,}/giu,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{20,}\b/giu,
   /-----BEGIN(?: [A-Z]+)? PRIVATE KEY-----/gu,
 ]
 const assignmentPattern =
   /\b(?<key>[A-Za-z_][A-Za-z0-9_.-]*)\s*(?::=|=>|=|:)\s*(?<value>"[^"\n]*"|'[^'\n]*'|`[^`\n]*`|[^\s,;}#]+)/gu
 const sensitiveKeyPattern =
-  /(?:password|passwd|secret|token|api[-_]?key|access[-_]?key|private[-_]?key|client[-_]?secret|auth[-_]?token)/iu
+  /(?:password|passwd|secret|token|(?:api|app|access|private|auth)[-_]?key)/iu
+// An environment variable that holds a cookie. In code, a name with "cookie"
+// in it is usually the cookie's name or a parsed value.
+const cookieVariablePattern = /^(?:[A-Z0-9]+_)+(?:COOKIE|SESSDATA)$/u
+// NAME=value of a secret variable, as an environment file or a command writes
+// it: unquoted, so the value may hold any character. One that starts with $ or
+// ( is an expansion or a pattern.
+const environmentSecretPattern =
+  /(?<![A-Za-z0-9_])(?:[A-Z][A-Z0-9]*_)+(?:KEY|TOKEN|SECRET|PASSWORD|COOKIE|SESSDATA)=(?<value>[^\s"'`,;#($][^\s"'`,;#]{7,})/gu
 const sensitiveQueryParameter =
   /(?:password|passwd|secret|token|api[-_]?key|access[-_]?key|private[-_]?key|auth)/iu
 
@@ -55,6 +70,8 @@ const reservedHosts = new Set([
   "example.invalid",
 ])
 
+// Skipped only when a folder outside Git is walked. In a repository the ignore
+// rules decide, so a file someone forces into one of these is scanned.
 const ignoredDirectoryNames = new Set([
   ".git",
   "node_modules",
@@ -80,7 +97,6 @@ const binaryExtensions = new Set([
   ".pdf",
   ".png",
   ".sqlite",
-  ".svg",
   ".tar",
   ".webp",
   ".woff",
@@ -136,11 +152,6 @@ export function repositoryFiles(root = repositoryRoot): string[] {
   return walkFiles(root)
 }
 
-function isIgnoredPath(file: string): boolean {
-  const normalized = normalizePath(file)
-  return normalized.split("/").some((part) => ignoredDirectoryNames.has(part))
-}
-
 function isBinaryPath(file: string): boolean {
   return binaryExtensions.has(
     path.posix.extname(normalizePath(file)).toLowerCase(),
@@ -148,9 +159,7 @@ function isBinaryPath(file: string): boolean {
 }
 
 export function isSensitivePath(file: string): boolean {
-  const normalized = normalizePath(file)
-  if (isIgnoredPath(normalized)) return false
-  const baseName = path.posix.basename(normalized).toLowerCase()
+  const baseName = path.posix.basename(normalizePath(file)).toLowerCase()
 
   if (
     baseName === ".env" ||
@@ -164,7 +173,8 @@ export function isSensitivePath(file: string): boolean {
   ) {
     return true
   }
-  return /\.(?:db|sqlite(?:3)?|pem|key|p12|pfx|jks|keystore|log)$/iu.test(
+  // SQLite keeps recent writes in the -wal file and an undo copy in -journal.
+  return /\.(?:(?:db|sqlite3?)(?:-(?:wal|shm|journal))?|pem|key|p12|pfx|jks|keystore|log)$/iu.test(
     baseName,
   )
 }
@@ -236,8 +246,8 @@ export function parsePrivacyAllowlist(contents: string): ApprovedHosts {
   return hosts
 }
 
-function loadPrivacyAllowlist() {
-  const fullPath = path.resolve(repositoryRoot, privacyAllowlistFile)
+function loadPrivacyAllowlist(root: string) {
+  const fullPath = path.resolve(root, privacyAllowlistFile)
   try {
     return parsePrivacyAllowlist(fs.readFileSync(fullPath, "utf8"))
   } catch (error) {
@@ -340,7 +350,7 @@ function isLiteralSensitiveValue(value: string): boolean {
   const normalized = normalizedValue(value)
   if (isSafePlaceholder(normalized)) return false
   return (
-    /^['"`]/u.test(value.trim()) || /^[A-Za-z0-9+/_=-]{8,}$/u.test(normalized)
+    /^['"`]/u.test(value.trim()) || /^[A-Za-z0-9+/_=%-]{8,}$/u.test(normalized)
   )
 }
 
@@ -377,7 +387,8 @@ export function scanLine(
   for (const assignment of text.matchAll(assignmentPattern)) {
     if (
       assignment.groups &&
-      sensitiveKeyPattern.test(assignment.groups.key) &&
+      (sensitiveKeyPattern.test(assignment.groups.key) ||
+        cookieVariablePattern.test(assignment.groups.key)) &&
       isLiteralSensitiveValue(assignment.groups.value)
     ) {
       findings.push({
@@ -385,6 +396,14 @@ export function scanLine(
         kind: "literal value assigned to a sensitive key",
       })
     }
+  }
+
+  for (const variable of text.matchAll(environmentSecretPattern)) {
+    if (!isSafePlaceholder(variable.groups?.value ?? ""))
+      findings.push({
+        ...entry,
+        kind: "literal value assigned to a sensitive key",
+      })
   }
 
   urlPattern.lastIndex = 0
@@ -424,8 +443,18 @@ export function scanLine(
   }
 }
 
-function readText(file: string): string | null {
-  const fullPath = path.resolve(repositoryRoot, file)
+// The text of a file, or null for binary content. Windows tools save text as
+// UTF-16 with a byte order mark, whose zero bytes would read as binary.
+export function decodeText(contents: Buffer): string | null {
+  if (contents[0] === 0xff && contents[1] === 0xfe)
+    return new TextDecoder("utf-16le").decode(contents)
+  if (contents[0] === 0xfe && contents[1] === 0xff)
+    return new TextDecoder("utf-16be").decode(contents)
+  return contents.includes(0) ? null : contents.toString("utf8")
+}
+
+function readText(root: string, file: string): string | null {
+  const fullPath = path.resolve(root, file)
   let stat
   try {
     stat = fs.lstatSync(fullPath)
@@ -433,21 +462,27 @@ function readText(file: string): string | null {
     return null
   }
   if (!stat.isFile() || isBinaryPath(file)) return null
-  const contents = fs.readFileSync(fullPath)
-  if (contents.includes(0)) return null
-  return contents.toString("utf8")
+  return decodeText(fs.readFileSync(fullPath))
 }
 
-export function runSensitiveCheck() {
-  const approvedHosts = loadPrivacyAllowlist()
-  const files = repositoryFiles().filter((file) => !isIgnoredPath(file))
+export function runSensitiveCheck({
+  root = repositoryRoot,
+  log = console.log,
+  error = console.error,
+}: {
+  root?: string
+  log?: (message: string) => void
+  error?: (message: string) => void
+} = {}): number {
+  const approvedHosts = loadPrivacyAllowlist(root)
+  const files = repositoryFiles(root)
   const findings: SensitiveFinding[] = []
   findings.push(...findSensitiveFiles(files))
   let scannedTextFiles = 0
   let skippedBinaryFiles = 0
 
   for (const file of files) {
-    const contents = readText(file)
+    const contents = readText(root, file)
     if (contents === null) {
       skippedBinaryFiles += 1
       continue
@@ -467,21 +502,19 @@ export function runSensitiveCheck() {
     ).values(),
   ]
   if (uniqueFindings.length > 0) {
-    console.error(
-      `Sensitive-information scan found ${uniqueFindings.length} item(s):`,
-    )
+    error(`Sensitive-information scan found ${uniqueFindings.length} item(s):`)
     for (const finding of uniqueFindings) {
       const location =
         finding.line === null ? finding.file : `${finding.file}:${finding.line}`
-      console.error(`- ${location}: ${finding.kind}`)
+      error(`- ${location}: ${finding.kind}`)
     }
-    console.error(
+    error(
       "Remove the sensitive value or document a public host in scripts/privacy-allowlist.json.",
     )
     return 1
   }
 
-  console.log(
+  log(
     `Sensitive-information scan passed (${scannedTextFiles} text file(s), ${skippedBinaryFiles} binary file(s) skipped).`,
   )
   return 0

@@ -35,7 +35,8 @@ Backend coverage, by package under `backend/internal/`:
   oversized and redirected responses, controlled error codes and resumed pages.
 - `schedule` and `llmadmin`: extraction and normalization against recorded
   reference vectors (`schedule/testdata/*.json`), protocol-specific provider
-  requests, routing and failover, provider validation, and secret handling.
+  requests, routing and failover, provider validation, and secret handling, and
+  entries an operator edited or deleted that later posts leave as they are.
 - `mcpapi`, `adminauth`, `contentadmin`, `secretstore`: the public and
   control tool boundaries, login and rate limits, profile media and schedule
   image review, and the stored secret format.

@@ -128,7 +128,10 @@ export function shardSeconds(packageSeconds) {
 // heavy package as well as the total. A test without a recording costs the median of
 // its package. A name is placed once: the single -run pattern applies to every
 // package, so its cost is the sum over the packages that declare it.
+// A listing without tests is refused: every shard would pass having run none.
 export function selectShard(tests, { index, total }, durations = {}) {
+  if (![...tests.values()].some((names) => names.size))
+    throw new Error(`go test listed no tests in ${packages}`)
   const everyRecording = Object.values(durations).flatMap((recorded) =>
     Object.values(recorded),
   )
@@ -373,6 +376,7 @@ async function main() {
     console.log(
       `${selection.unrecorded} tests have no recorded duration; refresh them with make backend-race-durations.`,
     )
+  // More shards than tests leave the last ones empty.
   if (!selection.names.length) return
   process.exit(
     await run([

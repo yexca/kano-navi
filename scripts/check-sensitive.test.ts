@@ -6,11 +6,15 @@ import path from "node:path"
 import test from "node:test"
 
 import {
+  decodeText,
   isAllowedHost,
   isSensitivePath,
   isSafePlaceholder,
   parsePrivacyAllowlist,
+  privacyAllowlistFile,
   repositoryFiles,
+  repositoryRoot,
+  runSensitiveCheck,
   scanLine,
   type ApprovedHosts,
   type SensitiveFinding,
@@ -48,6 +52,56 @@ test("detects credential-like tokens without accepting public URLs", () => {
     findings.some((finding) => finding.kind === "non-approved service URL"),
     false,
   )
+})
+
+// Shapes are joined at run time, so this file holds no credential-like value.
+const characters = (count: number) =>
+  "Ab3dE6gH9jK2mN5pQ8sT1vW4xY7zC0fL".repeat(4).slice(0, count)
+
+test("detects model provider keys, bot tokens and the Bilibili login in prose", () => {
+  const kinds = (text: string) => findingsFor(text).map(({ kind }) => kind)
+  for (const secret of [
+    ["sk", "-proj-", characters(48)],
+    ["sk", "-ant-api03-", characters(80)],
+    ["sk", "-or-v1-", characters(64)],
+    ["sk", "-", characters(32)],
+    ["123456789", ":A", characters(34)],
+    ["https", "://service.test/bot123456789", ":A", characters(34), "/send"],
+    ["SESS", "DATA=", characters(8), "%2C1767225600%2Cabcde%2A11"],
+    ['{"SESS', 'DATA": "', characters(8), '%2C1767225600%2Cabcde%2A11"}'],
+  ]) {
+    const text = `Use ${secret.join("")} here`
+    assert.deepEqual(kinds(text), ["credential-like value"], secret[1])
+  }
+  for (const text of [
+    "task-proj-first-and-second-and-third",
+    "sk-SHORT_FIXTURE",
+    `1767225600:${"0a".repeat(20)}`,
+    "SESSDATA=synthetic0login%2C1767225600%2Cabcde%2A11",
+    "SESSDATA: bilibiliLoginFromSettings",
+    "SESSDATA, bili_jct and DedeUserID",
+  ])
+    assert.deepEqual(kinds(text), [], text)
+})
+
+test("detects a value for every secret variable of .env.example", () => {
+  const variables = fs
+    .readFileSync(path.join(repositoryRoot, ".env.example"), "utf8")
+    .matchAll(/^#? ?(?<name>[A-Z][A-Z0-9_]*)=/gmu)
+  const secrets = [...variables]
+    .map((match) => match.groups?.name ?? "")
+    .filter((name) =>
+      /(?:KEY|TOKEN|SECRET|PASSWORD|COOKIE|SESSDATA)$/u.test(name),
+    )
+  assert.ok(secrets.includes("BILIBILI_COOKIE"), secrets.join(" "))
+  for (const name of secrets) {
+    for (const value of [`${characters(24)}%3D`, `p@ss!${characters(8)}`]) {
+      assert.notDeepEqual(findingsFor(`${name}=${value}`), [], name)
+      assert.notDeepEqual(findingsFor(`${name}="${value}"`), [], name)
+    }
+    for (const value of ["", "change-me", "${VALUE_FROM_HOST}", "$(read-it)"])
+      assert.deepEqual(findingsFor(`${name}=${value}`), [], name)
+  }
 })
 
 test("detects literal sensitive assignments and allows placeholders", () => {
@@ -171,9 +225,66 @@ test("lists Git-visible files, skipping ignored ones but keeping tracked ones", 
   assert.deepEqual(files.filter(isSensitivePath), ["forced.log"])
 })
 
+test("reads UTF-8 and marked UTF-16 text and leaves binary content", () => {
+  const littleEndian = Buffer.from("\ufeffnote", "utf16le")
+  assert.equal(decodeText(Buffer.from("note")), "note")
+  assert.equal(decodeText(littleEndian), "note")
+  assert.equal(decodeText(Buffer.from(littleEndian).swap16()), "note")
+  assert.equal(decodeText(Buffer.from("note\0")), null)
+})
+
+test("scans tracked files in runtime folders, vector images and UTF-16 text", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "kano-sensitive-"))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const git = (...args: string[]) =>
+    assert.equal(spawnSync("git", args, { cwd: root }).status, 0)
+  const write = (file: string, contents: string | Buffer) => {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+    fs.writeFileSync(path.join(root, file), contents)
+  }
+  const run = () => {
+    const output: string[] = []
+    const collect = (message: string) => void output.push(message)
+    const status = runSensitiveCheck({ root, log: collect, error: collect })
+    return { status, output }
+  }
+  const token = ["ghp_", characters(30)].join("")
+  git("init", "--quiet")
+  write(".gitignore", "data/\ndist/\n")
+  write(privacyAllowlistFile, JSON.stringify({ version: 1, hosts: [] }))
+  write("public/clean.svg", "<svg></svg>\n")
+  write("data/ignored.txt", token)
+  assert.deepEqual(run(), {
+    status: 0,
+    output: [
+      "Sensitive-information scan passed (3 text file(s), 0 binary file(s) skipped).",
+    ],
+  })
+
+  write("data/.env", "")
+  write("data/database/board.sqlite", "SQLite\0")
+  write("dist/settings.txt", token)
+  write("public/marked.svg", `<svg><!-- ${token} --></svg>\n`)
+  write("exported.txt", Buffer.from(`\ufefffirst\r\n${token}`, "utf16le"))
+  git("add", "--force", "data/.env", "data/database", "dist")
+  const { status, output } = run()
+  assert.equal(status, 1)
+  assert.deepEqual(output.filter((line) => line.startsWith("- ")).sort(), [
+    "- data/.env: sensitive runtime or credential file",
+    "- data/database/board.sqlite: sensitive runtime or credential file",
+    "- dist/settings.txt:1: credential-like value",
+    "- exported.txt:2: credential-like value",
+    "- public/marked.svg:1: credential-like value",
+  ])
+})
+
 test("flags sensitive file names", () => {
   assert.equal(isSensitivePath(".env"), true)
   assert.equal(isSensitivePath(".env.example"), false)
   assert.equal(isSensitivePath("runtime/database.db"), true)
   assert.equal(isSensitivePath("logs/daemon.log"), true)
+  assert.equal(isSensitivePath("data/database/board.sqlite"), true)
+  assert.equal(isSensitivePath("board.sqlite-wal"), true)
+  assert.equal(isSensitivePath("board.sqlite-shm"), true)
+  assert.equal(isSensitivePath("src/database-walk.ts"), false)
 })

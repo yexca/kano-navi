@@ -306,7 +306,7 @@ func TestMethodAvailabilityFollowsCredentialsAndAdapters(t *testing.T) {
 	if uploads, dynamics := available("bilibili"), available("bilibili_dynamics"); uploads != "space" || dynamics != "" {
 		t.Fatalf("anonymous uploads=%s dynamics=%s", uploads, dynamics)
 	}
-	source.Bilibili.Options.SESSDATA = "a1b2c3d4%2C1999999999%2Cabcde%2A11"
+	source.Bilibili.Options.SESSDATA = "synthetic0login%2C1999999999%2Cabcde%2A11"
 	if dynamics := available("bilibili_dynamics"); dynamics != "space" {
 		t.Fatalf("signed-in dynamics=%s", dynamics)
 	}

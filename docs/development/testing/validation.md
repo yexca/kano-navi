@@ -62,6 +62,15 @@ reason; one that no longer applies fails the check. The rules against click
 handlers on plain elements stay out: cards, dialogs and section headers take
 clicks beside the link, button or Escape key that serves the keyboard.
 
+## Documentation Links
+
+`scripts/check-doc-links.ts` (make docs-check, in ci-fast and ci-style) reads
+every Markdown file Git can see and fails on a local file or heading that does
+not exist. It covers inline links and images, also with text wrapped over
+lines, reference definitions, and the `href` and `src` of HTML tags; code
+blocks, inline code and external addresses are left out. `make test-doc-links`
+covers it with synthetic files.
+
 ## Go Function Complexity
 
 `gocyclo` in `scripts/golangci-lint.yml` (make go-lint) limits a Go function
@@ -78,8 +87,10 @@ exception. It reads the files Git can see, like the
 [sensitive-information scan](../security.md#sensitive-information-scan), and
 its data is `scripts/pattern-baseline.json`.
 
-- Request owners: only the files under `requests.allowed` call the global
-  `fetch` in `src/`, tests aside (see
+- Request owners: only the files under `requests.allowed` send requests in
+  `src/`, tests aside: call the global `fetch` or pass it on under another
+  name, open an `EventSource`, `WebSocket` or `XMLHttpRequest`, or send a
+  beacon (see
   [Request and UI Ownership](../../architecture/frontend/request-ownership.md)).
   A new owner needs a reviewed entry with a reason.
 - File size: a `.ts`, `.tsx`, `.go` or `.mjs` file over `fileSize.limit`

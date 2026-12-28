@@ -84,6 +84,20 @@ test("shards partition every listed test and, without recordings, spread each pa
   assert.deepEqual(shares, [3, 3, 3])
 })
 
+test("a listing without tests is refused, while a spare shard may stay empty", () => {
+  for (const listing of ["", "not json", event("example/a", "ok\n")])
+    assert.throws(
+      () => selectShard(parseTestList(listing), { index: 1, total: 4 }),
+      /listed no tests/,
+      listing,
+    )
+  const tests = new Map([["example/a", new Set(["TestOnly"])]])
+  const shards = [1, 2].map(
+    (index) => selectShard(tests, { index, total: 2 }).names,
+  )
+  assert.deepEqual(shards, [["TestOnly"], []])
+})
+
 test("recorded durations give a slow test's package room on its own shard", () => {
   const tests = new Map([
     [

@@ -75,17 +75,21 @@ opening SQLite, including in development mode.
 
 `scripts/check-sensitive.ts` checks the workspace and CI for:
 
-- common platform tokens, cloud keys, private-key headers, and `Bearer` credentials;
-- literals assigned to sensitive keys such as `password`, `secret`, `token`, or `apiKey`;
+- common platform tokens, cloud and model provider keys, Telegram bot tokens,
+  the Bilibili login cookie, private-key headers, and `Bearer` credentials;
+- literals assigned to sensitive keys such as `password`, `secret`, `token`, or
+  `apiKey`, and values given to any secret variable of `.env.example`;
 - credentials embedded in URLs or sensitive query parameters;
 - personal machine paths and non-documentation IPv4 addresses;
-- `.env`, `.npmrc`, private-key, and database files. The committed
-  `.env.example` contains only empty credentials and public/local defaults.
+- `.env`, `.npmrc`, private-key, log, and database files, SQLite's `-wal`,
+  `-shm` and `-journal` files among them. The committed `.env.example`
+  contains only empty credentials and public/local defaults.
 
 The scan covers the files Git can see: tracked files and untracked files that
 no ignore rule matches. Ignored local state such as `.env`, `data/`, and tool
 indexes like `.codegraph/` is skipped. A tracked file stays in the scan even
-when an ignore rule matches it, so a force-added secret is still reported.
+when an ignore rule matches it or it lies in a folder such as `data/`, so a
+force-added secret is still reported.
 
 `LLM_SECRETS_KEY`, `MCP_CONTROL_TOKEN`, `ADMIN_PASSWORD`, `ADMIN_TOTP_SECRET`, and provider API keys
 must remain in the ignored runtime environment. Example values are intentionally
@@ -93,9 +97,10 @@ empty; never copy a production token into documentation or tests.
 
 Public platform URLs are allowed because they are product data. The scanner
 still checks that their hosts are in the allowlist or a reserved-domain set.
-Adding a public host requires a reason. Images, SQLite, and other binary assets
-are excluded from text scanning, but their source and licensing still need
-manual review.
+Adding a public host requires a reason. Bitmap images, SQLite, and other binary
+assets are excluded from text scanning, but their source and licensing still
+need manual review; SVG images and UTF-16 text with a byte order mark are
+scanned as text. A login cookie in a test starts its value with `synthetic`.
 
 Run locally:
 

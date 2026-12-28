@@ -72,3 +72,22 @@
   Kano's group.
 
 </details>
+
+<details>
+<summary><strong>Runtime and development</strong></summary>
+
+- `make sensitive-check` also reports model provider keys, Telegram bot tokens
+  and the Bilibili login cookie, a value for any secret variable of
+  `.env.example`, SQLite's `-wal`, `-shm` and `-journal` files, and secrets in
+  SVG images, in UTF-16 text and in files committed from an ignored folder
+  such as `data/`.
+- `make docs-check` reads every Markdown file Git can see and also checks links
+  whose text wraps, reference links and HTML `href` and `src`.
+  `make test-doc-links`, part of `make ci-style`, tests it.
+- `make pattern-check` holds `EventSource`, `WebSocket`, `XMLHttpRequest`,
+  beacons and a renamed `fetch` in `src/` to the listed request owners, as it
+  does a `fetch` call.
+- A shard of the Go race suite fails when `go test` lists no tests, where it
+  used to pass without running any.
+
+</details>

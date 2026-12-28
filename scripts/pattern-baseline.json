@@ -11,6 +11,10 @@
         "reason": "Board transport: the JSON readers every public board, archive and posts page read goes through."
       },
       {
+        "file": "src/dashboard/snapshot-sync.ts",
+        "reason": "The board's one revision stream: an EventSource, which the JSON readers in api.ts cannot open."
+      },
+      {
         "file": "src/lib/visitor-region.ts",
         "reason": "One shared visitor-region lookup per page load."
       },

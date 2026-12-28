@@ -13,8 +13,10 @@ only the page a change needs.
   `src/admin/use-admin-data.ts` for the console's endpoints. Only the
   transports (`src/dashboard/api.ts`, `src/admin/api.ts`) and the
   once-per-load readers (`src/lib/visitor-region.ts`,
-  `src/works/use-works-uploads.ts`) call `fetch`. New board request logic
-  goes in a sibling module in `src/dashboard/`; components never request.
+  `src/works/use-works-uploads.ts`) call `fetch`, and only
+  `src/dashboard/snapshot-sync.ts` opens the revision stream. New board
+  request logic goes in a sibling module in `src/dashboard/`; components
+  never request.
 - Format displayed times through `src/lib/tokyo-time.ts`, which owns the
   Japan time zone and the shared `Intl.DateTimeFormat` builders.
 - Style markup in its area's stylesheet, with that area's class names over

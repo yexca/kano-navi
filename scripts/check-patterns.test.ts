@@ -65,6 +65,37 @@ test("finds global fetch calls but not methods, names or comments", () => {
   assert.deepEqual(requestLines(text), [1, 2, 3])
 })
 
+test("finds the other ways to send a request and a fetch under another name", () => {
+  for (const line of [
+    "const source = new EventSource(url)",
+    "const socket = new window.WebSocket(url)",
+    "const request = new XMLHttpRequest()",
+    "navigator.sendBeacon(url, body)",
+    "const get = fetch",
+    "const get = fetch;",
+    "const get = fetch.bind(window)",
+    "load(url, fetch)",
+    "const { send = fetch } = options",
+    "const send = options.send ?? fetch",
+    "return fetch",
+    "const client = { send: fetch }",
+    "const client = { fetch }",
+  ])
+    assert.deepEqual(requestLines(line), [1], line)
+  for (const line of [
+    "let stream: EventSource | null = null",
+    'typeof EventSource !== "function" ||',
+    "source.readyState === EventSource.CLOSED",
+    'kind: "fetch",',
+    'className="adm-fetch-empty"',
+    "client.fetch",
+    "const options = { fetch: send }",
+    'import { fetchPage } from "./api"',
+    '"Stopped before the end; repeat this fetch to continue.",',
+  ])
+    assert.deepEqual(requestLines(line), [], line)
+})
+
 test("limits request ownership to frontend sources outside tests", () => {
   assert.equal(isRequestScope("src/feature/use-data.ts"), true)
   assert.equal(isRequestScope("src/feature/view.tsx"), true)
@@ -75,7 +106,7 @@ test("limits request ownership to frontend sources outside tests", () => {
   assert.equal(isRequestScope("src/styles/app.css"), false)
 })
 
-test("allows fetch only in listed owners", () => {
+test("allows requests only in listed owners", () => {
   const sources: Sources = new Map([
     ["src/owner.ts", "await fetch('/api/fixture')\n"],
     ["src/view.tsx", "const a = 1\nawait fetch('/api/fixture')\n"],
@@ -95,7 +126,7 @@ test("reports a listed owner without requests and drops it on update", () => {
   const sources: Sources = new Map([["src/owner.ts", "export {}\n"]])
   const report = checkPatterns(config(), sources)
   assert.deepEqual(report.findings, [])
-  assert.match(report.notices.join("\n"), /src\/owner\.ts .*calls no fetch/)
+  assert.match(report.notices.join("\n"), /src\/owner\.ts .*sends no request/)
   assert.deepEqual(tightenBaseline(config(), sources).requests.allowed, [])
 })
 
@@ -236,7 +267,7 @@ test("checks Git-visible files and tightens the baseline file on request", (t) =
   const failed = run(root, true)
   assert.equal(failed.status, 1)
   assert.match(failed.output, /Pattern check found 2 item\(s\)/)
-  assert.match(failed.output, /src\/view\.tsx:1 calls fetch/)
+  assert.match(failed.output, /src\/view\.tsx:1 sends a request/)
   assert.match(failed.output, /src\/large\.ts grew to 15 lines/)
   assert.deepEqual(
     parsePatternConfig(

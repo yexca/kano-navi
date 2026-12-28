@@ -44,8 +44,16 @@ export type PatternReport = {
 }
 
 const codeExtensions = new Set([".ts", ".tsx", ".go", ".mjs"])
-const requestPattern =
-  /(?<![\w$.])fetch\s*\(|\b(?:window|globalThis|self)\.fetch\b/u
+// How browser code opens a request: a fetch call, a request object, a beacon,
+// or the global fetch handed on under another name (an assignment, an argument
+// or a default), whose later calls no longer say fetch.
+const requestPatterns = [
+  /(?<![\w$.])fetch\s*\(/u,
+  /\b(?:window|globalThis|self)\.fetch\b/u,
+  /\bnew\s+(?:(?:window|globalThis|self)\.)?(?:EventSource|WebSocket|XMLHttpRequest)\b/u,
+  /\.sendBeacon\b/u,
+  /(?:[=(,:?{[|&]|=>|\breturn)\s*fetch\s*(?:[;,)}\]|&]|\.(?:apply|bind|call)\b|$)/u,
+]
 
 function normalizePath(file: string): string {
   return file.replaceAll("\\", "/")
@@ -73,14 +81,15 @@ export function countLines(text: string): number {
   return lines.at(-1) === "" ? lines.length - 1 : lines.length
 }
 
-// The 1-based lines that call or reference the global fetch. Comment lines are
-// skipped so prose about requests is not a finding.
+// The 1-based lines that send a browser request or alias the global fetch.
+// Comment lines are skipped so prose about requests is not a finding.
 export function requestLines(text: string): number[] {
   const lines: number[] = []
   for (const [index, line] of text.split(/\r?\n/u).entries()) {
     const trimmed = line.trimStart()
     if (/^(?:\/\/|\/\*|\*)/u.test(trimmed)) continue
-    if (requestPattern.test(line)) lines.push(index + 1)
+    if (requestPatterns.some((pattern) => pattern.test(line)))
+      lines.push(index + 1)
   }
   return lines
 }
@@ -211,14 +220,14 @@ export function checkPatterns(
       findings.push({
         file,
         line,
-        message: `calls fetch outside the request owners. Route the request through an owning hook or module (see ${requestOwnershipDoc}); a new owner needs a reviewed reason in ${patternBaselineFile}.`,
+        message: `sends a request outside the request owners. Route the request through an owning hook or module (see ${requestOwnershipDoc}); a new owner needs a reviewed reason in ${patternBaselineFile}.`,
       })
     }
   }
   for (const file of allowed) {
     if (!owners.has(file))
       notices.push(
-        `${file} is a listed request owner but calls no fetch; --update-baseline drops it.`,
+        `${file} is a listed request owner but sends no request; --update-baseline drops it.`,
       )
   }
 
