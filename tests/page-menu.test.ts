@@ -9,6 +9,7 @@ import { browser, render, type Rendered } from "./dom.ts"
 for (const name of [
   "CustomEvent",
   "Element",
+  "EventTarget",
   "HTMLElement",
   "MutationObserver",
   "Node",
