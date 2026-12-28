@@ -37,8 +37,9 @@ const seedCopy: Record<string, Partial<Record<Locale, string>>> = {
   },
   第一首投稿: { ja: "はじめての投稿", en: "First upload" },
   "从 NicoNico 的歌唱投稿开始。": {
+    "zh-CN": "从 niconico 的歌唱投稿开始。",
     ja: "ニコニコ動画への歌ってみた投稿から。",
-    en: "Started with song covers on NicoNico.",
+    en: "Started with song covers on niconico.",
   },
 
   // Link titles and details.
@@ -63,12 +64,18 @@ const seedCopy: Record<string, Partial<Record<Locale, string>>> = {
     en: "Kano-chan · Chinese-speaking fans",
   },
   直播存档与通知: {
+    "zh-CN": "配信存档与通知",
     ja: "配信アーカイブとお知らせ",
     en: "Stream archives and notices",
   },
   "事务所个人页 · 资料与公告": {
     ja: "事務所のタレントページ · プロフィールとお知らせ",
     en: "Agency talent page · Profile and news",
+  },
+  "NicoNico / mylist": {
+    "zh-CN": "niconico / mylist",
+    ja: "niconico / mylist",
+    en: "niconico / mylist",
   },
   早期投稿存档: { ja: "初期の投稿アーカイブ", en: "Early upload archive" },
   "official site": {

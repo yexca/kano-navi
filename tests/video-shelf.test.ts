@@ -179,7 +179,10 @@ test(
       assert.ok(toggle)
       assert.equal(toggle.textContent, "+2")
       assert.equal(toggle.getAttribute("aria-expanded"), "false")
-      assert.equal(toggle.getAttribute("aria-label"), "Show all 6 reservations")
+      assert.equal(
+        toggle.getAttribute("aria-label"),
+        "Show all 6 scheduled videos",
+      )
       // The toggle is the heading's sibling and controls the ticket list.
       assert.equal(toggle.closest("h3"), null)
       const list = root.container.querySelector(".video-tickets")
@@ -191,7 +194,10 @@ test(
       assert.equal(shown.tickets, 6)
       assert.equal(shown.works, 1)
       assert.equal(toggle.getAttribute("aria-expanded"), "true")
-      assert.equal(toggle.getAttribute("aria-label"), "Show fewer reservations")
+      assert.equal(
+        toggle.getAttribute("aria-label"),
+        "Show fewer scheduled videos",
+      )
       assert.equal(toggle.textContent, "")
 
       await click(toggle)

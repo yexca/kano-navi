@@ -134,7 +134,7 @@ export function sourceName(href: string, t: Translator) {
   if (host.endsWith("whv-amusic.com")) return "Warner"
   if (host.endsWith("sonymusic.co.jp")) return "Sony Music"
   if (host.endsWith("youtube.com")) return "YouTube"
-  if (host.endsWith("bilibili.com")) return "Bilibili"
+  if (host.endsWith("bilibili.com")) return "bilibili"
   if (host.endsWith("x.com")) return t("history.sourceName.x")
   if (host.endsWith("booth.pm")) return "BOOTH"
   if (host === "shop.milpr.com") return t("history.sourceName.shop")

@@ -70,7 +70,7 @@ test("every detail code has its own label in each locale", () => {
 
 test("details show in the reader's language; other text stays as written", () => {
   const zh = createTranslator("zh-CN")
-  assert.equal(eventDetailText("YouTube Premiere", zh), "YouTube 首播")
+  assert.equal(eventDetailText("YouTube Premiere", zh), "YouTube 首映")
   assert.equal(
     eventDetailText("YouTube Live / 预约", createTranslator("ja")),
     "YouTube ライブ",

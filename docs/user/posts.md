@@ -1,6 +1,6 @@
 # Posts
 
-**Recent Posts** shows the last three days of posts from both of Kano's X
+**Recent posts** shows the last three days of posts from both of Kano's X
 accounts and her bilibili dynamics (动态), and always at least the eight
 newest of each account, however old. A bilibili post carries the bilibili
 mark and opens on bilibili.

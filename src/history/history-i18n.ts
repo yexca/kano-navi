@@ -24,7 +24,7 @@ export const historyMessages = {
     "history.frameTime": "截帧时刻",
     "history.openSource": "打开原始出处",
     "history.sourceImage": "原站图片文件",
-    "history.originalStream": "原直播（历史链接）",
+    "history.originalStream": "原配信（历史链接）",
     "history.videoAtFrame": "原视频（截帧时刻）",
     "history.heroImageSource": "官网全身图 · 查看出处",
     "history.imageRights":
@@ -43,7 +43,7 @@ export const historyMessages = {
     "history.mediaKind.frame": "视频截帧",
     "history.mediaKind.goods": "周边与商品",
     "history.dateKind.unknown": "日期未确认",
-    "history.dateKind.release": "发行 / 配信日",
+    "history.dateKind.release": "发行 / 数字版上线日",
     "history.dateKind.stream": "原配信日",
     "history.dateKind.capture": "官网采集日",
     "history.dateKind.outfit": "所描绘衣装公开日",
@@ -62,9 +62,9 @@ export const historyMessages = {
     "history.sourceKind.video": "本人发布的视频",
     "history.sourceKind.streamArchive": "官方配信截帧，取自第三方存档",
     "history.imageNote.cover":
-      "日期为作品发行或开始配信日。唱片插画与直播模型分别记录。",
+      "日期为作品发行或数字版上线日。唱片插画与配信用模型分别记录。",
     "history.imageNote.thirdPartyCover":
-      "封面为发行视觉，文件取自商店、数据库或收藏者，不是发行方站点。日期为作品发行或开始配信日。",
+      "封面为发行视觉，文件取自商店、数据库或收藏者，不是发行方站点。日期为作品发行或数字版上线日。",
     "history.imageNote.cancelledRelease":
       "所有版本都在发售前中止。保留已公开的封面，日期按作品页的记录，不是原定发售日。",
     "history.coverCredit.scan": "{name} 扫描",
@@ -74,13 +74,13 @@ export const historyMessages = {
     "history.imageNote.artwork":
       "这张图记录已公开的宣传视觉或插画；对应可动模型的公开时间需以制作公告或配信记录为准。",
     "history.imageNote.frame":
-      "保留原直播链接与截帧时刻。第三方存档用于追溯已失效的历史官方配信。",
+      "保留原配信链接与截帧时刻。第三方存档用于追溯已失效的历史官方配信。",
     "history.imageNote.outfitMerch":
       "日期为图中衣装的公开日，图片来自纪念周边；商品图片首发日期未确认。",
     "history.imageNote.mahoroDebut":
-      "角色首播为 2021-05-29；这张角色介绍图的原帖日期为日本时间 2021-05-30。",
+      "角色初配信为 2021-05-29；这张角色介绍图的原帖日期为日本时间 2021-05-30。",
     "history.imageNote.modelAnnouncement":
-      "日期为已核对的模型展示公告日；不据此推定模型首次用于直播的时间。",
+      "日期为已核对的模型展示公告日；不据此推定模型首次用于配信的时间。",
     "history.imageNote.siteCapture":
       "此图采集自 2026-09-30 的事务所官网。SONA 初配信为 2026-08-22，采集日与初配信日分别记录。",
     "history.imageNote.station":
@@ -107,7 +107,7 @@ export const historyMessages = {
     "history.openImage": "画像と出典を見る：{title}",
     "history.imageUnavailable": "ローカル画像を表示できません",
     "history.dateUnknown": "日付未確認",
-    "history.imageSize": "元ファイルのサイズ",
+    "history.imageSize": "元画像のサイズ",
     "history.imageSource": "出典の種類",
     "history.creator": "記録されたクレジット",
     "history.frameTime": "フレームの時刻",
@@ -124,7 +124,7 @@ export const historyMessages = {
     "history.sourceName.cancelledRelease": "CD 発売中止のお知らせ",
     "history.sourceName.agency": "事務所プロフィール",
     "history.sourceName.shop": "公式ショップ",
-    "history.sourceName.x": "X の元投稿",
+    "history.sourceName.x": "X の元ポスト",
     "history.sourceName.archive": "第三者の配信アーカイブ",
     "history.mediaKind.cover": "ジャケット",
     "history.mediaKind.artwork": "キービジュアル・イラスト",

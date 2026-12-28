@@ -6,7 +6,7 @@ const pageMessages = {
   "zh-CN": {
     "posts.metaTitle": "动态 · 鹿乃在做什么",
     "posts.metaDescription":
-      "鹿乃 2010 年以来在 X 和哔哩哔哩上的动态，按月份和账号浏览。",
+      "鹿乃 2010 年以来在 X 和 bilibili 上的动态，按月份和账号浏览。",
     "posts.skip": "跳到动态列表",
     "posts.title": "每一条动态",
     "posts.months": "按月份浏览",

@@ -1,6 +1,20 @@
 # Unreleased
 
 <details>
+<summary><strong>Public pages</strong></summary>
+
+- The three languages name the same things the same way. Japanese says ポスト
+  for a post in the board's headings too; Chinese says 配信 for a stream, 首映
+  for a premiere and 数字版 for a digital release; and bilibili and niconico
+  are written the same on every page. The calendar and Atom feeds follow.
+- A cover's pixel size on the Works page is labelled as dimensions, not as a
+  file size, in English and Japanese.
+- The button that returns the week guide to the current week reads **This
+  week** in English.
+
+</details>
+
+<details>
 <summary><strong>Operator console</strong></summary>
 
 - **Sync everything** reads each source through the method order saved on the

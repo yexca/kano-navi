@@ -73,7 +73,7 @@ test("the translation switch marks where a translation came from", async () => {
 })
 
 test("the post wall's title names no single platform", () => {
-  assert.equal(dashboardMessages.en["feed.title"], "Recent Posts")
+  assert.equal(dashboardMessages.en["feed.title"], "Recent posts")
   for (const locale of ["en", "ja", "zh-CN"] as const)
     assert.doesNotMatch(dashboardMessages[locale]["feed.title"], /\bX\b/u)
 })

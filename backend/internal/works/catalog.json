@@ -3477,7 +3477,7 @@
           "bonuses": [
             {
               "ja": "同梱絵本「こまったましろ」（原作：鹿乃、イラスト：水玉子）",
-              "zh-CN": "同捆绘本「こまったましろ」（原作：鹿乃、插画：水玉子）",
+              "zh-CN": "同梱绘本「こまったましろ」（原作：鹿乃、插画：水玉子）",
               "en": "Bundled picture book 「こまったましろ」 (story: 鹿乃, illustration: 水玉子)"
             },
             {
@@ -9332,7 +9332,7 @@
               "mimeType": "image/jpeg",
               "caption": {
                 "ja": "アニメイト限定盤同梱 アクリルスタンド",
-                "zh-CN": "アニメイト限定盤同捆 アクリルスタンド",
+                "zh-CN": "アニメイト限定盤同梱 アクリルスタンド",
                 "en": "アニメイト限定盤 bundled アクリルスタンド"
               },
               "sourceUrl": "https://kano-official.amebaownd.com/posts/5318094/",
@@ -9821,7 +9821,7 @@
               "mimeType": "image/jpeg",
               "caption": {
                 "ja": "とらのあな限定盤同梱 アクリルキーホルダー",
-                "zh-CN": "とらのあな限定盤同捆 アクリルキーホルダー",
+                "zh-CN": "とらのあな限定盤同梱 アクリルキーホルダー",
                 "en": "とらのあな限定盤 bundled アクリルキーホルダー"
               },
               "sourceUrl": "https://kano-official.amebaownd.com/posts/5318094/",
@@ -11707,7 +11707,7 @@
           "mimeType": "image/jpeg",
           "caption": {
             "ja": "TV サイズ先行配信ジャケット",
-            "zh-CN": "TV 版先行配信封面",
+            "zh-CN": "TV 版先行数字版封面",
             "en": "TV-size early digital release cover"
           },
           "sourceUrl": "https://music.apple.com/jp/album/1480823089",
@@ -11799,7 +11799,7 @@
         {
           "name": {
             "ja": "先行配信（TV サイズ）",
-            "zh-CN": "先行配信（TV 版）",
+            "zh-CN": "先行数字版（TV 版）",
             "en": "Early digital release (TV-size)"
           },
           "date": null,
@@ -11817,7 +11817,7 @@
               "mimeType": "image/jpeg",
               "caption": {
                 "ja": "TV サイズ先行配信ジャケット",
-                "zh-CN": "TV 版先行配信封面",
+                "zh-CN": "TV 版先行数字版封面",
                 "en": "TV-size early digital release cover"
               },
               "sourceUrl": "https://music.apple.com/jp/album/1480823089",
@@ -13143,7 +13143,7 @@
               "mimeType": "image/jpeg",
               "caption": {
                 "ja": "アニメイト限定盤同梱 アクリルスタンド（サンプル）",
-                "zh-CN": "アニメイト限定盤同捆 アクリルスタンド（样图）",
+                "zh-CN": "アニメイト限定盤同梱 アクリルスタンド（样图）",
                 "en": "アニメイト限定盤 bundled アクリルスタンド (sample)"
               },
               "sourceUrl": "https://www.teichiku.co.jp/artist/kano/",
@@ -13499,7 +13499,7 @@
               "mimeType": "image/jpeg",
               "caption": {
                 "ja": "とらのあな限定盤同梱 アクリルキーホルダー（サンプル）",
-                "zh-CN": "とらのあな限定盤同捆 アクリルキーホルダー（样图）",
+                "zh-CN": "とらのあな限定盤同梱 アクリルキーホルダー（样图）",
                 "en": "とらのあな限定盤 bundled アクリルキーホルダー (sample)"
               },
               "sourceUrl": "https://www.teichiku.co.jp/artist/kano/",
@@ -14103,7 +14103,7 @@
           "mimeType": "image/jpeg",
           "caption": {
             "ja": "TV サイズ 先行配信ジャケット（鹿乃と宇崎ちゃん）",
-            "zh-CN": "TV 版 先行配信封面（鹿乃と宇崎ちゃん）",
+            "zh-CN": "TV 版 先行数字版封面（鹿乃と宇崎ちゃん）",
             "en": "TV-size early digital release cover (鹿乃と宇崎ちゃん)"
           },
           "sourceUrl": "https://music.apple.com/jp/album/1525483010",
@@ -14208,7 +14208,7 @@
         {
           "name": {
             "ja": "先行配信",
-            "zh-CN": "先行配信",
+            "zh-CN": "先行数字版",
             "en": "Early digital release"
           },
           "date": null,
@@ -14241,7 +14241,7 @@
               "mimeType": "image/jpeg",
               "caption": {
                 "ja": "TV サイズ 先行配信ジャケット（鹿乃と宇崎ちゃん）",
-                "zh-CN": "TV 版 先行配信封面（鹿乃と宇崎ちゃん）",
+                "zh-CN": "TV 版 先行数字版封面（鹿乃と宇崎ちゃん）",
                 "en": "TV-size early digital release cover (鹿乃と宇崎ちゃん)"
               },
               "sourceUrl": "https://music.apple.com/jp/album/1525483010",

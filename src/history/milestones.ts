@@ -206,7 +206,7 @@ const originalMilestones = [
       en: "Single “春に落ちて”",
     },
     detail: {
-      "zh-CN": "部分平台于此日开始配信，其他平台为 6 月 6 日。",
+      "zh-CN": "部分平台的数字版于此日上线，其他平台为 6 月 6 日。",
       ja: "一部ストアでこの日から配信、ほかは 6 月 6 日から。",
       en: "Some stores carried it from this day; others from June 6.",
     },
@@ -243,7 +243,7 @@ const originalMilestones = [
       en: "Kano joins Hanayori Joshiryo",
     },
     detail: {
-      "zh-CN": "公开自我介绍歌：浅粉短发与红色制服。初次直播为 8 月 3 日。",
+      "zh-CN": "公开自我介绍歌：浅粉短发与红色制服。初配信为 8 月 3 日。",
       ja: "自己紹介ソングを公開。淡いピンクの髪と赤い制服。初配信は 8 月 3 日。",
       en: "A self-introduction song reveals the pink-haired, red-uniform design. First stream on August 3.",
     },
@@ -279,7 +279,7 @@ const originalMilestones = [
     },
     detail: {
       "zh-CN":
-        "棕色短发、鹿角与红围巾。制作者当日发布署名，模型此前已在直播中亮相。",
+        "棕色短发、鹿角与红围巾。制作者当日发布署名，模型此前已在配信中亮相。",
       ja: "茶髪のショートに鹿の角と赤いマフラー。制作者がこの日に担当を公表。モデルはそれ以前の配信で登場済み。",
       en: "Short brown hair, antlers, and the red scarf. The rigger credited it this day; it had already appeared on stream.",
     },
@@ -332,7 +332,7 @@ const originalMilestones = [
     },
     detail: {
       "zh-CN":
-        "为专辑 yuanfen 举办，在 INSPIX LIVE、niconico 与 bilibili 同步直播；3 月 23 日先公开了部分彩排。",
+        "为专辑 yuanfen 举办，在 INSPIX LIVE、niconico 与 bilibili 同步配信；3 月 23 日先公开了部分彩排。",
       ja: "アルバム「yuanfen」の VR ライブ。INSPIX LIVE・ニコニコ・bilibili で同時配信し、3 月 23 日には公開リハーサルも。",
       en: "A VR concert for the album “yuanfen”, simulcast on INSPIX LIVE, niconico and bilibili after a public rehearsal on March 23.",
     },
@@ -367,7 +367,7 @@ const originalMilestones = [
       en: "“なだめスかし Negotiation” CD",
     },
     detail: {
-      "zh-CN": "此为 CD 发售日；数字配信始于 7 月。",
+      "zh-CN": "此为 CD 发售日；数字版自 7 月起上线。",
       ja: "CD 発売日。デジタル配信は 7 月から。",
       en: "CD release date; digital release began in July.",
     },
@@ -416,7 +416,7 @@ const originalMilestones = [
     kind: "stream",
     highlight: true,
     title: {
-      "zh-CN": "鹿乃まほろ 首次配信",
+      "zh-CN": "鹿乃まほろ 初配信",
       ja: "鹿乃まほろ 初配信",
       en: "Kano Mahoro’s first stream",
     },
@@ -434,13 +434,13 @@ const originalMilestones = [
     kind: "group",
     highlight: true,
     title: {
-      "zh-CN": "MKLNtic 组合首播",
+      "zh-CN": "MKLNtic 组合初配信",
       ja: "MKLNtic 初配信",
       en: "MKLNtic’s first stream",
     },
     detail: {
       "zh-CN":
-        "与ろん组成音乐组合。8 月 10 日发布首个翻唱，此日公开组合衣装并首播。",
+        "与ろん组成音乐组合。8 月 10 日发布首个翻唱，此日公开组合衣装并进行初配信。",
       ja: "ろんと音楽ユニットを結成。8 月 10 日に初の歌ってみた、この日にユニット衣装と初配信。",
       en: "A music unit with Ron. Their first cover came out August 10; the unit outfit and first stream followed this day.",
     },
@@ -499,7 +499,7 @@ const originalMilestones = [
       en: "Digital single “ステレオフォニック”",
     },
     detail: {
-      "zh-CN": "此后由 Sony Music 陆续配信新单曲。",
+      "zh-CN": "此后由 Sony Music 陆续发行数字单曲。",
       ja: "ここから Sony Music で配信シングルが続く。",
       en: "The first of a run of digital singles via Sony Music.",
     },
@@ -727,7 +727,7 @@ const visualMilestones = [
       en: "Braided hairstyle on the birthday stream",
     },
     detail: {
-      "zh-CN": "原制服搭配侧编发；配图为原直播 01:05:00 截帧。",
+      "zh-CN": "原制服搭配侧编发；配图为原配信 01:05:00 截帧。",
       ja: "いつもの制服に編み込み。画像は元配信の 01:05:00 のフレーム。",
       en: "The familiar uniform with a side braid; the archived frame comes from 01:05:00.",
     },
