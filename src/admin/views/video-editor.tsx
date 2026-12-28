@@ -17,7 +17,7 @@ import {
 } from "lucide-react"
 
 import { useAppSettings } from "@/app-settings"
-import { japanStamp } from "@/admin/format"
+import { japanStamp, videoKindLabel, videoTagLabel } from "@/admin/format"
 import type {
   AdminVideo,
   VideoCorrection,
@@ -275,7 +275,7 @@ export function VideoEditor({
   const preview = chosen ?? null
   const fieldId = useId()
   // The header previews the board's row as the draft would leave it.
-  const boardKind = draft?.kind || video?.sourceKind || "—"
+  const boardKind = draft?.kind || video?.sourceKind
   // Without a video tag, the schedule entry's label and then the title
   // inference's decide, as on the board.
   const autoTag = video?.scheduleTag ?? video?.inferredTag ?? null
@@ -375,8 +375,12 @@ export function VideoEditor({
                     <Badge tone={bilibili ? "sky" : "berry"}>
                       {t(`admin.videos.source.${video.source}`)}
                     </Badge>
-                    <Badge>{boardKind}</Badge>
-                    {boardTag ? <Badge tone="leaf">{boardTag}</Badge> : null}
+                    <Badge>
+                      {boardKind ? videoKindLabel(boardKind, t) : "—"}
+                    </Badge>
+                    {boardTag ? (
+                      <Badge tone="leaf">{videoTagLabel(boardTag, t)}</Badge>
+                    ) : null}
                     {boardShort ? (
                       <Badge tone="lavender">
                         {t("admin.videos.format.short")}
@@ -434,7 +438,9 @@ export function VideoEditor({
                     >
                       <option value="">
                         {t("admin.videos.kind.platform", {
-                          kind: video.sourceKind || "—",
+                          kind: video.sourceKind
+                            ? videoKindLabel(video.sourceKind, t)
+                            : "—",
                         })}
                       </option>
                       {(video.source === "bilibili"
@@ -442,7 +448,7 @@ export function VideoEditor({
                         : videoKinds
                       ).map((kind) => (
                         <option key={kind} value={kind}>
-                          {kind}
+                          {videoKindLabel(kind, t)}
                         </option>
                       ))}
                     </select>
@@ -462,12 +468,14 @@ export function VideoEditor({
                     >
                       <option value="">
                         {t("admin.videos.tag.auto", {
-                          tag: autoTag || t("admin.videos.tag.none"),
+                          tag: autoTag
+                            ? videoTagLabel(autoTag, t)
+                            : t("admin.videos.tag.none"),
                         })}
                       </option>
                       {videoTags.map((tag) => (
                         <option key={tag} value={tag}>
-                          {tag}
+                          {videoTagLabel(tag, t)}
                         </option>
                       ))}
                     </select>

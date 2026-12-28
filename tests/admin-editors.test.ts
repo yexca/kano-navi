@@ -12,6 +12,8 @@ import type {
   VideoMergeCandidate,
   VideoMergeSuggestion,
 } from "../src/admin/types.ts"
+import { adminMessages } from "../src/admin-i18n.ts"
+import { createTranslator } from "../src/i18n.ts"
 import { browser, click, enter, render, submit, type Rendered } from "./dom.ts"
 
 // The editors whose saves become manual locks: the schedule entry dialog,
@@ -125,14 +127,15 @@ async function loadModules() {
     resolve: { alias: { "@": path.resolve("src") } },
   })
   try {
-    const [dialog, editor, merge, data, settings] = await Promise.all([
+    const [dialog, editor, merge, data, settings, format] = await Promise.all([
       vite.ssrLoadModule("/src/admin/views/event-dialog.tsx"),
       vite.ssrLoadModule("/src/admin/views/video-editor.tsx"),
       vite.ssrLoadModule("/src/admin/views/merge-parts.tsx"),
       vite.ssrLoadModule("/src/admin/use-admin-data.ts"),
       vite.ssrLoadModule("/src/app-settings.tsx"),
+      vite.ssrLoadModule("/src/admin/format.ts"),
     ])
-    return { dialog, editor, merge, data, settings }
+    return { dialog, editor, merge, data, settings, format }
   } finally {
     await vite.close()
   }
@@ -556,4 +559,18 @@ test("a YouTube video takes an upload by the BV ID inside a link", async () => {
   await click(view.button("admin.videos.merge.action"))
   assert.deepEqual(calls, ["BV1abcdefghi>video-synthetic"])
   assert.equal(input.value, "")
+})
+
+test("a video's kind and content tag read in words, an unknown code as is", () => {
+  const { videoKindLabel, videoTagLabel } = modules.format
+  for (const [locale, kind, tag] of [
+    ["en", "Premiere", "Music"],
+    ["ja", "プレミア公開", "音楽"],
+    ["zh-CN", "首映", "音乐"],
+  ] as const) {
+    const t = createTranslator(locale, adminMessages)
+    assert.equal(videoKindLabel("premiere", t), kind)
+    assert.equal(videoTagLabel("song", t), tag)
+    assert.equal(videoKindLabel("future-kind", t), "future-kind")
+  }
 })

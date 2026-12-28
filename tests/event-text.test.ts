@@ -27,15 +27,17 @@ test("stored codes and the earlier Chinese statuses read as codes", () => {
     assert.equal(eventStatusCode(note), null)
 })
 
-test("every status code has English and Chinese admin labels", () => {
+test("every status code has an admin label in each locale", () => {
   for (const code of eventStatusCodes) {
     const key =
       `admin.event.status.${code}` as keyof (typeof adminMessages)["en"]
     assert.equal(typeof adminMessages.en[key], "string", key)
     assert.doesNotMatch(String(adminMessages.en[key]), cjk, key)
-    // New admin text is English only, so the Chinese catalog is partial.
-    const chinese: Record<string, unknown> = adminMessages["zh-CN"]
-    assert.equal(typeof chinese[key], "string", key)
+    for (const locale of ["ja", "zh-CN"] as const) {
+      // New admin text needs only English, so these catalogs may be partial.
+      const localized: Record<string, unknown> = adminMessages[locale]
+      assert.equal(typeof localized[key], "string", `${locale} ${key}`)
+    }
   }
 })
 

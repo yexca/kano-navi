@@ -17,6 +17,10 @@
 <details>
 <summary><strong>Operator console</strong></summary>
 
+- The console is fully translated into Japanese, and the parts that showed in
+  English to Chinese readers are translated too.
+- A video's kind and content tag read as words in the console's language on
+  the Videos and Works pages, instead of the stored codes.
 - **Sync everything** reads each source through the method order saved on the
   Sources page, as its timer and **Run now** do. It used the built-in order,
   so it could start with a Bilibili list the saved order leaves for last, or

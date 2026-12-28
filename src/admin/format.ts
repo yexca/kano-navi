@@ -82,6 +82,21 @@ export function formatDuration(
   return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`
 }
 
+/** A stored code's label, or the code itself when the console has none. */
+function codeLabel(prefix: string, code: string, t: Translator) {
+  const key = `${prefix}.${code}`
+  const text = t(key)
+  return text === key ? code : text
+}
+
+/** A video's kind in words. */
+export const videoKindLabel = (kind: string, t: Translator) =>
+  codeLabel("admin.videos.kindName", kind, t)
+
+/** A video's content tag in words. */
+export const videoTagLabel = (tag: string, t: Translator) =>
+  codeLabel("admin.videos.tagName", tag, t)
+
 export function formatInterval(minutes: number, t: Translator) {
   if (minutes % 1440 === 0)
     return t("admin.interval.days", { count: minutes / 1440 })

@@ -8,7 +8,7 @@ import {
 } from "lucide-react"
 
 import { useAppSettings } from "@/app-settings"
-import { japanStamp } from "@/admin/format"
+import { japanStamp, videoKindLabel, videoTagLabel } from "@/admin/format"
 import type {
   WorksCoverStatus,
   WorksCoverVideo,
@@ -301,8 +301,10 @@ function WorksRecentPanel({
                       {[
                         japanStamp(item.scheduledAt || item.publishedAt),
                         t(`admin.site.worksCoversPlatform.${item.source}`),
-                        item.tag ?? t("admin.videos.tag.none"),
-                        item.kind ?? "—",
+                        item.tag
+                          ? videoTagLabel(item.tag, t)
+                          : t("admin.videos.tag.none"),
+                        item.kind ? videoKindLabel(item.kind, t) : "—",
                       ].join(" · ")}
                     </small>
                   </span>

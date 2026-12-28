@@ -14,7 +14,7 @@ import {
 
 import { useAppSettings } from "@/app-settings"
 import type { ViewProps } from "@/admin"
-import { japanStamp } from "@/admin/format"
+import { japanStamp, videoKindLabel, videoTagLabel } from "@/admin/format"
 import type { AdminVideo } from "@/admin/types"
 import {
   Badge,
@@ -51,7 +51,7 @@ function VideoWhen({ video }: { video: AdminVideo }) {
             time: japanStamp(video.scheduledAt),
           })
         : japanStamp(video.publishedAt)}
-      {video.kind ? ` · ${video.kind}` : ""}
+      {video.kind ? ` · ${videoKindLabel(video.kind, t)}` : ""}
     </small>
   )
 }
@@ -191,7 +191,8 @@ function BilibiliForm({ video }: { video: AdminVideo }) {
   if (video.formSource)
     return (
       <span>
-        {video.kind} · {t(`admin.videos.formSource.${video.formSource}`)}
+        {videoKindLabel(video.kind || "unknown", t)} ·{" "}
+        {t(`admin.videos.formSource.${video.formSource}`)}
       </span>
     )
   return (
@@ -233,9 +234,9 @@ function VideoMeta({ video }: { video: AdminVideo }) {
       {video.source === "bilibili" ? (
         <BilibiliForm video={video} />
       ) : video.kind ? (
-        <span>{video.kind}</span>
+        <span>{videoKindLabel(video.kind, t)}</span>
       ) : null}
-      {video.tag ? <span>{video.tag}</span> : null}
+      {video.tag ? <span>{videoTagLabel(video.tag, t)}</span> : null}
       {length ? <span>{length}</span> : null}
       {video.isShort ? <span>{t("admin.videos.format.short")}</span> : null}
     </span>
