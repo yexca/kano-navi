@@ -330,10 +330,10 @@ func noticeCompatible(source, target mergeEvent) bool {
 // Manual or locked events, and events holding another owner's merge, are
 // never merged away, so no merge points at a merged event. Events with a
 // cancellation overlay, and merges into an overlaid target, keep their current
-// state, and nothing merges into an event kept hidden that way. Several
-// plausible targets leave the event unmerged. Rule-owned decisions
-// are recomputed from the current rows, so the step is idempotent and a merge
-// whose basis disappeared is released.
+// state, and nothing merges into an event kept hidden that way, nor into one
+// hidden by its posts (see withoutHidden). Several plausible targets leave the
+// event unmerged. Rule-owned decisions are recomputed from the current rows, so
+// the step is idempotent and a merge whose basis disappeared is released.
 func (s *Store) ReconcileEventMerges(ctx context.Context, now time.Time) (MergeCounts, error) {
 	if s == nil || !s.workflowWritable {
 		return MergeCounts{}, ErrSourceWrite
@@ -644,8 +644,9 @@ func planMerges(events []mergeEvent) (map[string]string, map[string]string, int)
 		for _, s := range dateOnly {
 			// A YouTube event outranks every X entry, so it only merges into
 			// another YouTube event, and a Bilibili dynamic's entry never
-			// merges into an X entry.
-			targets := slices.DeleteFunc(slices.Clone(timed), func(t mergeEvent) bool {
+			// merges into an X entry. A stream hidden by its posts is no
+			// target, but still one of the day's, since s may announce it.
+			targets := slices.DeleteFunc(withoutHidden(timed), func(t mergeEvent) bool {
 				return s.source == "youtube" && t.source != "youtube" || s.source == "bilibili" && t.source == "x"
 			})
 			if len(targets) == 0 {
@@ -733,9 +734,9 @@ func keepFrozen(events []mergeEvent, desired, reasons map[string]string) {
 // same shop (see sameSale) whose period covers its own (see saleOutranks),
 // such as a deadline reminder into the announced period. Among several such
 // sales the one no other outranks is taken; two that do not cover each other
-// leave the entry unmerged. A target that is itself merged away passes the
-// entry on to its own target, so no merge points at a merged event. It
-// returns the number of ambiguous entries.
+// leave the entry unmerged. A sale hidden by its posts is no target. A target
+// that is itself merged away passes the entry on to its own target, so no
+// merge points at a merged event. It returns the number of ambiguous entries.
 func planSaleMerges(events []mergeEvent, desired, reasons map[string]string) int {
 	sales := []mergeEvent{}
 	for _, e := range events {
@@ -743,13 +744,13 @@ func planSaleMerges(events []mergeEvent, desired, reasons map[string]string) int
 			sales = append(sales, e)
 		}
 	}
-	ambiguous := 0
+	ambiguous, shown := 0, withoutHidden(sales)
 	for _, s := range sales {
 		if !movable(s) {
 			continue
 		}
 		candidates := []mergeEvent{}
-		for _, t := range sales {
+		for _, t := range shown {
 			if t.id != s.id && receivable(t) && sameSale(s, t) && saleOutranks(t, s) {
 				candidates = append(candidates, t)
 			}

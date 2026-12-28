@@ -1,6 +1,9 @@
 package sqlite
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // eventEvidenceSQL lists, as the alias es, the active event_sources rows of
 // the event named by the table reference table and of the events merged into
@@ -47,4 +50,10 @@ func hiddenEventSQL(table string, evidence func(table, es string) string) string
 // public event read applies it next to the tombstone and merge exclusions.
 func eventShownSQL(table string) string {
 	return "NOT " + eventHiddenByPostsSQL(table)
+}
+
+// withoutHidden returns the events that are not hidden by their posts. A merge
+// into a hidden one would show it in place of the merged entry.
+func withoutHidden(events []mergeEvent) []mergeEvent {
+	return slices.DeleteFunc(slices.Clone(events), func(e mergeEvent) bool { return e.hidden })
 }

@@ -244,8 +244,9 @@ func (e mergeEvent) uploadLine() bool {
 // compareWorks), so it waits while a waiting room still hides its title. One
 // that names none merges into the only release of the day, unless their labels
 // name different content; uploads may come out together, so several leave it
-// unmerged. day holds the events of one Japan date. It returns the number of
-// ambiguous entries.
+// unmerged. A release hidden by its posts is no target, but the entry it is the
+// surest match of joins no less sure one instead. day holds the events of one
+// Japan date. It returns the number of ambiguous entries.
 func planReleaseMerges(day []mergeEvent, desired, reasons map[string]string) int {
 	releases := []mergeEvent{}
 	for _, t := range day {
@@ -270,10 +271,10 @@ func planReleaseMerges(day []mergeEvent, desired, reasons map[string]string) int
 				matches = append(matches, t)
 			}
 		}
+		matches = preferWatchable(withoutHidden(matches))
 		if len(words) == 0 && uploadWording.MatchString(strings.ToLower(s.title)) {
-			matches, reason = releases, mergeReasonOnlyRelease
+			matches, reason = onlyRelease(releases), mergeReasonOnlyRelease
 		}
-		matches = preferWatchable(matches)
 		switch {
 		case len(matches) == 0 || len(matches) == 1 && reason == mergeReasonOnlyRelease && contentDiffers(s, matches[0]):
 		case len(matches) == 1:

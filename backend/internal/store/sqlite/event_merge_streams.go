@@ -31,13 +31,29 @@ func preferWatchable(candidates []mergeEvent) []mergeEvent {
 	return watchable
 }
 
+// onlyRelease leaves one of the releases an entry may announce when it is the
+// only one. Uploads may come out together, so several all stay, which leaves the
+// entry unmerged. One hidden by its posts counts, since the entry may announce
+// it, but is no target.
+func onlyRelease(releases []mergeEvent) []mergeEvent {
+	releases = preferWatchable(releases)
+	if len(releases) == 1 {
+		return withoutHidden(releases)
+	}
+	return releases
+}
+
 // nearestStream picks the stream a timed entry announces out of several that
-// start within the tolerance: a watchable one before one taken down, then the
-// one starting nearest to the announced time. Two equally near streams, and
-// several releases, all stay, which leaves the entry unmerged.
+// start within the tolerance and are not hidden by their posts: a watchable one
+// before one taken down, then the one starting nearest to the announced time.
+// Two equally near streams both stay, which leaves the entry unmerged. Of
+// releases it picks the only one (see onlyRelease).
 func nearestStream(s mergeEvent, matches []mergeEvent) []mergeEvent {
-	matches = preferWatchable(matches)
-	if len(matches) < 2 || !matches[0].stream() {
+	if len(matches) > 0 && !matches[0].stream() {
+		return onlyRelease(matches)
+	}
+	matches = preferWatchable(withoutHidden(matches))
+	if len(matches) < 2 {
 		return matches
 	}
 	gap := func(t mergeEvent) int64 { return int64(s.start.Sub(t.start).Abs()) }

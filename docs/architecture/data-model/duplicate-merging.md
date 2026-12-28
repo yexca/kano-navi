@@ -102,9 +102,7 @@ other's place; releases are never compared this way.
     the one starting nearer to it, and neither when both are equally near.
   - Entries whose own wording places them on different platforms stay apart,
     even when a third entry that names none could join either.
-  - An entry [hidden by its posts](posts.md#events-of-hidden-posts) takes no
-    part, so it never replaces an entry readers see. The entries a rule merged
-    into it do not count as its evidence here; an operator's merges do.
+  - An entry hidden by its posts takes no part (see below).
   - An X and a Bilibili entry never merge into each other by this rule.
 
 - Rule G (after Rule F): a date-only automatic `release` of X or Bilibili that
@@ -189,6 +187,16 @@ so no merge points at a merged event.
   merged still counts as a stream of its date, which then has no only stream
   for Rule A, and as one its post lists for Rule F. A cancelled entry follows
   its target when a later rule merges that away.
+
+- No rule merges another entry into one
+  [hidden by its posts](posts.md#events-of-hidden-posts), so it never replaces
+  an entry readers see, and a merge made while its post showed is released by
+  the next run. The entries a rule merged into it do not count as its evidence
+  here; an operator's merges do. An entry may still announce what such an entry
+  stands for, so it does not join another one instead for being the only one:
+  a hidden stream counts as one of its date for Rule A, and a hidden release
+  as one of several for Rules B, D and G. Nor does Rule G take a less sure
+  match than the hidden one.
 
 ### Several candidates
 
