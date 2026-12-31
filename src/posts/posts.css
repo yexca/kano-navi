@@ -777,6 +777,13 @@ button.posts-map-cell:focus-visible {
   margin-top: 44px;
 }
 
+/* The next page's stand-ins follow as more days, ruled like them. */
+.posts-month + .posts-month.is-skeleton {
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid var(--rule);
+}
+
 .posts-month-head {
   display: flex;
   align-items: baseline;
@@ -877,6 +884,15 @@ button.posts-map-cell:focus-visible {
   margin-top: 18px;
   padding-top: 18px;
   border-top: 1px solid color-mix(in oklab, var(--rule) 55%, transparent);
+}
+
+/*
+ * A block that deferred-layout.ts has not laid out yet skips layout and
+ * paint while it is out of view, standing in at an ordinary post's height.
+ */
+.posts-day-list > [data-deferred] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
 }
 
 .posts-day-list .post-note {

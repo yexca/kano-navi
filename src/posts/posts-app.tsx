@@ -150,7 +150,7 @@ export function PostsApp() {
     if (anchor && resumed?.anchor === anchor && resumed.account === account)
       startPage = resumed.startPage
     else if (anchor && index && indexRevision != null)
-      startPage = timelineStartPage(index.months, anchor, filter)
+      startPage = timelineStartPage("posts", index.months, anchor, filter)
     else if (anchor && indexRevision === undefined) return null
     return {
       kind: "posts" as const,

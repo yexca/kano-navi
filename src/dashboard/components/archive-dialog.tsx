@@ -430,14 +430,18 @@ export function ArchiveMore({
   failed: boolean
   label: string
   onLoadMore: () => unknown
-  /** Loads on approach unless a read failed. */
-  auto?: { failed: boolean; loaded: number }
+  /**
+   * Loads on approach unless a read failed, once the control is within
+   * `ahead` pixels of the visible area (600 without one).
+   */
+  auto?: { failed: boolean; loaded: number; ahead?: number }
   t: Translator
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const loadRef = useRef(onLoadMore)
   loadRef.current = onLoadMore
   const armed = Boolean(auto && hasNext && !isLoading && !auto.failed)
+  const ahead = auto?.ahead ?? 600
   // Observing anew after each page reports whether the control is still in
   // reach, so a short page keeps loading until the view fills.
   useEffect(() => {
@@ -453,12 +457,12 @@ export function ArchiveMore({
       },
       {
         root: node.closest(".archive-dialog-body"),
-        rootMargin: "0px 0px 600px 0px",
+        rootMargin: `0px 0px ${ahead}px 0px`,
       },
     )
     observer.observe(node)
     return () => observer.disconnect()
-  }, [armed, auto?.loaded])
+  }, [armed, ahead, auto?.loaded])
   if (!hasNext) return null
   return (
     <div className="archive-more" ref={ref}>

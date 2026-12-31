@@ -4,13 +4,41 @@
  * and state.
  */
 
-/** Reads JSON under a request scope's signal and deadline. */
+/** A read sent ahead of the page's code; null when it failed. */
+type EarlyRead = { at: number; response: Promise<Response | null> }
+
+declare global {
+  /** Set by the script scripts/vite-page-preload.ts writes in index.html. */
+  var __kanoReads: Record<string, EarlyRead> | undefined
+}
+
+/** How old an early read may be: a page left before it opened leaves its own. */
+const EARLY_READ_MAX_AGE_MS = 15000
+
+/** The read already sent for this address, given out once. */
+function takeEarlyRead(url: string) {
+  const reads = globalThis.__kanoReads
+  const read = reads?.[url]
+  if (!reads || !read) return null
+  delete reads[url]
+  return Date.now() - read.at < EARLY_READ_MAX_AGE_MS ? read.response : null
+}
+
+/**
+ * Reads JSON under a request scope's signal and deadline. A page's first
+ * reads may be on their way already (earlyReads in
+ * scripts/vite-page-preload.ts); one that failed is sent again.
+ */
 export async function readScopedJson(url: string, signal: AbortSignal) {
-  const response = await fetch(url, {
-    signal,
-    headers: { accept: "application/json" },
-    cache: "no-cache",
-  })
+  const early = takeEarlyRead(url)
+  const sent = early ? await early : null
+  const response = sent?.ok
+    ? sent
+    : await fetch(url, {
+        signal,
+        headers: { accept: "application/json" },
+        cache: "no-cache",
+      })
   if (!response.ok) throw new Error(`API ${response.status}`)
   return response.json()
 }

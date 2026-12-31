@@ -20,7 +20,7 @@ test("post archive reads name a kind other than posts in the query and key", asy
     for (const postKind of [undefined, null, "post"]) {
       assert.equal(
         archiveUrl({ ...posts, postKind }, 2),
-        "/api/posts?page=2&pageSize=30&account=kano_2525",
+        "/api/posts?page=2&pageSize=15&account=kano_2525",
       )
       assert.equal(
         archiveKey({ ...posts, postKind }),
@@ -30,11 +30,11 @@ test("post archive reads name a kind other than posts in the query and key", asy
     }
     assert.equal(
       archiveUrl({ ...posts, postKind: "reply" }, 1),
-      "/api/posts?page=1&pageSize=30&account=kano_2525&kind=reply",
+      "/api/posts?page=1&pageSize=15&account=kano_2525&kind=reply",
     )
     assert.equal(
       archiveUrl({ kind: "posts", monthStart, postKind: "all" }, 1),
-      "/api/posts?page=1&pageSize=30&kind=all",
+      "/api/posts?page=1&pageSize=15&kind=all",
     )
     assert.equal(
       archiveKey({ ...posts, postKind: "repost" }),

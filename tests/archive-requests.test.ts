@@ -326,7 +326,7 @@ test("month archives page by revision, follow the board and cancel on close", as
           account: "stored_a",
         }
         const other = { ...stored, account: "stored_b" }
-        window.localStorage.removeItem("kano-post-archive-v2")
+        window.localStorage.removeItem("kano-post-archive-v3")
         const fixture = await setup(context, { request: stored })
         try {
           await fixture.respond(0, fixture.page(1, 3, ["new"], true))
@@ -350,7 +350,7 @@ test("month archives page by revision, follow the board and cancel on close", as
           await fixture.rerender({ request: chosen, revision: 3 })
           await fixture.respond(4, fixture.page(1, 3, ["sept"]))
           const kept = JSON.parse(
-            window.localStorage.getItem("kano-post-archive-v2") || "{}",
+            window.localStorage.getItem("kano-post-archive-v3") || "{}",
           )
           assert.deepEqual(
             kept.timelines.map((entry: { key: string }) => entry.key),
@@ -392,7 +392,7 @@ test("month archives page by revision, follow the board and cancel on close", as
         try {
           assert.equal(
             fixture.requests[0].url,
-            "/api/posts?page=1&pageSize=30&account=kano_2525",
+            "/api/posts?page=1&pageSize=15&account=kano_2525",
           )
           assert.equal(fixture.current().isLoading, true)
           await fixture.respond(0, fixture.page(1, 1, ["a"], true))
@@ -617,14 +617,14 @@ test("month archives page by revision, follow the board and cancel on close", as
           { month: "2026-10", total: 40, counts: { game: 30, talk: 10 } },
           { month: "2026-11", total: 5, counts: { game: 2, song: 3 } },
         ]
-        assert.equal(timelineStartPage(months, "2026-11", null), 1)
-        assert.equal(timelineStartPage(months, "2026-10", null), 1)
+        assert.equal(timelineStartPage("videos", months, "2026-11", null), 1)
+        assert.equal(timelineStartPage("videos", months, "2026-10", null), 1)
         // 45 newer videos: the month starts on the second page of thirty.
-        assert.equal(timelineStartPage(months, "2026-09", null), 2)
-        assert.equal(timelineStartPage(months, "2026-09", "game"), 2)
-        assert.equal(timelineStartPage(months, "2026-09", "talk"), 1)
+        assert.equal(timelineStartPage("videos", months, "2026-09", null), 2)
+        assert.equal(timelineStartPage("videos", months, "2026-09", "game"), 2)
+        assert.equal(timelineStartPage("videos", months, "2026-09", "talk"), 1)
         // A month without videos starts where the next older one would.
-        assert.equal(timelineStartPage(months, "2026-08", null), 2)
+        assert.equal(timelineStartPage("videos", months, "2026-08", null), 2)
       },
     )
   } finally {

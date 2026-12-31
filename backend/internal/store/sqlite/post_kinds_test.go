@@ -319,3 +319,26 @@ func TestPostArchiveCountsOnlyLoadableReposts(t *testing.T) {
 		t.Fatalf("months=%+v err=%v", months, err)
 	}
 }
+
+// TestPostArchiveTotalsPostsWithoutAnAccount checks that a post stored
+// without an account is listed and part of the total, but names no account
+// in the counts and stays out of a filtered total.
+func TestPostArchiveTotalsPostsWithoutAnAccount(t *testing.T) {
+	s := openPostKindsStore(t)
+	ctx := context.Background()
+	if _, err := s.db.Exec(`INSERT INTO posts(id,source,account_handle,text,published_at,url,upstream_kind) VALUES('1910000000000000022','x','','no account','2026-10-10T03:00:00.000Z','https://x.com/i/web/status/1910000000000000022','top_level')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		account string
+		total   int64
+	}{{"", 5}, {"KANO", 3}, {"artist_synthetic", 1}, {"unknown_synthetic", 0}} {
+		page, err := s.GetPostTimeline(ctx, "", tc.account, "", 1, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.Total != tc.total || page.HasNext != (tc.total > 2) || fmt.Sprint(page.AccountCounts) != "map[artist_synthetic:1 kano:3]" {
+			t.Errorf("account %q: total=%d next=%v counts=%v, want total %d", tc.account, page.Total, page.HasNext, page.AccountCounts, tc.total)
+		}
+	}
+}

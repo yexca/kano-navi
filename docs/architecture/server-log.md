@@ -80,8 +80,8 @@ for the public reads. A handler passes its error to them instead of logging.
   [any final failure](workflows/run-execution.md).
 - `oplog.Loop` runs the passes of a background loop: the source schedules,
   the live probe, run recovery, lease renewal, run pruning, alerts, YouTube
-  push and the revision stream. A pass that panicked counts as failed and the
-  loop goes on. Each pass has its own context, whose end releases a database
+  push, post warming and the revision stream. A pass that panicked counts as
+  failed and the loop goes on. Each pass has its own context, whose end releases a database
   connection the panic left open.
 
 A new goroutine uses one of the two, since an unrecovered panic in it ends

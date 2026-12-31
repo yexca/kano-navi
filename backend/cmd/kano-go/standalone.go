@@ -210,6 +210,11 @@ func runStandalone(cfg config.Config) int {
 		CDNBase:      cfg.CDNPublicBase,
 		WebBotAuth:   signing,
 	})
+	// The posts page's first reads are computed after each update rather than
+	// for its next visitor.
+	warmer := handler.PostWarmer()
+	warmer.Start()
+	defer warmer.Stop()
 	server := httpapi.NewServer(httpapi.RequestLog(httpapi.Compress(handler), os.Stdout), cfg)
 	// Revision streams stay open until the client leaves; end them when
 	// shutdown begins so it can finish.

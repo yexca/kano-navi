@@ -264,7 +264,12 @@ export function DashboardApp() {
               ...current,
               anchor: monthStartOf(month),
               startPage: videoMonths
-                ? timelineStartPage(videoMonths, key, current.category)
+                ? timelineStartPage(
+                    "videos",
+                    videoMonths,
+                    key,
+                    current.category,
+                  )
                 : undefined,
             }
           : null,
@@ -309,6 +314,7 @@ export function DashboardApp() {
               startPage:
                 current.anchor && videoMonths
                   ? timelineStartPage(
+                      "videos",
                       videoMonths,
                       monthKeyOf(current.anchor),
                       category,

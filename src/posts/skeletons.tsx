@@ -134,7 +134,7 @@ function PostSkeleton({ lines, media }: { lines: string[]; media?: boolean }) {
   )
 }
 
-/** The timeline before its first page: a few days of posts. */
+/** A page of the timeline on its way: a few days of posts. */
 export function TimelineSkeleton() {
   return (
     <div className="posts-month is-skeleton" aria-hidden="true">

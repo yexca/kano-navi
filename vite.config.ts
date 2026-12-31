@@ -3,7 +3,11 @@ import { defineConfig, loadEnv } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { precompress } from "./scripts/vite-precompress.ts"
-import { pagePreload } from "./scripts/vite-page-preload.ts"
+import {
+  earlyReads,
+  pagePreload,
+  preloadedPages,
+} from "./scripts/vite-page-preload.ts"
 import { normalizeCdnBase } from "./scripts/cdn-base.ts"
 
 export default defineConfig(({ command, mode }) => {
@@ -92,13 +96,7 @@ export default defineConfig(({ command, mode }) => {
               )
             : html,
       },
-      // The modules src/main.tsx imports for the board.
-      pagePreload({
-        "/": [
-          "src/dashboard/dashboard-app.tsx",
-          "src/dashboard/dashboard-i18n.ts",
-        ],
-      }),
+      pagePreload(preloadedPages, earlyReads),
       // Runs after the bundle is written, so index.html already holds the
       // preload script.
       precompress(),

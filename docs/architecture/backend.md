@@ -328,7 +328,10 @@ together share one computation. The post archive's reads, `/api/posts` and
 `/api/posts/months`, are kept the same way, keyed by the revision and the
 normalized request (an account matches without case), but without expiry,
 since posts carry no time-derived fields: the newest revision's 64 most
-recently stored reads stay, and a newer revision drops the rest. The
+recently stored reads stay, and a newer revision drops the rest. `kano-go serve`
+computes the ones the posts page opens with (its first two pages and the
+month index) at start and once a new revision has stood for five seconds
+(`PostWarmer` in `backend/internal/httpapi/post_warmer.go`). The
 calendar and video archive reads are computed on every request. All of them
 are revalidated by the browser through their
 [ETags](public-api/snapshot.md), and the revision read and the revision

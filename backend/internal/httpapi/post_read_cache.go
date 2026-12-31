@@ -114,31 +114,46 @@ func (c *postReadCache) store(key postReadKey, prepared preparedBody) {
 	c.entries[key.request] = prepared
 }
 
-// servePostRead answers a post archive read named by request from the cache
-// at the current revision, or with read's payload when it misses. Without a
-// revision nothing is reused.
-func (h *Handler) servePostRead(w http.ResponseWriter, r *http.Request, request string, read func(context.Context) (map[string]any, error)) {
-	prepare := func(ctx context.Context) (preparedBody, error) {
-		payload, err := read(ctx)
-		if err != nil {
-			return preparedBody{}, err
-		}
-		body, err := json.Marshal(payload)
-		if err != nil {
-			return preparedBody{}, errPostReadEncoding
-		}
-		return preparedBody{body: body, etag: revalidatedETag(body)}, nil
+// postRead is one post archive read: its normalized request, which names it
+// in the cache, and how to compute its payload.
+type postRead struct {
+	request string
+	read    func(context.Context) (map[string]any, error)
+}
+
+// prepare computes the read's payload as the body to send.
+func (p postRead) prepare(ctx context.Context) (preparedBody, error) {
+	payload, err := p.read(ctx)
+	if err != nil {
+		return preparedBody{}, err
 	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return preparedBody{}, errPostReadEncoding
+	}
+	return preparedBody{body: body, etag: revalidatedETag(body)}, nil
+}
+
+// cachedPostRead answers a read from the cache at a revision, or computes
+// and keeps it.
+func (h *Handler) cachedPostRead(ctx context.Context, revision int64, read postRead) (preparedBody, error) {
+	return h.postReads.get(ctx, postReadKey{revision: revision, request: read.request}, func() (preparedBody, error) {
+		compute, cancel := context.WithTimeout(context.WithoutCancel(ctx), postReadComputeTimeout)
+		defer cancel()
+		return read.prepare(compute)
+	})
+}
+
+// servePostRead answers a post archive read from the cache at the current
+// revision, or computes it when it misses. Without a revision nothing is
+// reused.
+func (h *Handler) servePostRead(w http.ResponseWriter, r *http.Request, read postRead) {
 	var prepared preparedBody
 	var err error
 	if revision, revisionErr := h.store.GetDashboardRevision(r.Context()); revisionErr != nil {
-		prepared, err = prepare(r.Context())
+		prepared, err = read.prepare(r.Context())
 	} else {
-		prepared, err = h.postReads.get(r.Context(), postReadKey{revision: revision, request: request}, func() (preparedBody, error) {
-			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), postReadComputeTimeout)
-			defer cancel()
-			return prepare(ctx)
-		})
+		prepared, err = h.cachedPostRead(r.Context(), revision, read)
 	}
 	switch {
 	case errors.Is(err, errPostReadEncoding), errors.Is(err, errPostReadAbandoned):

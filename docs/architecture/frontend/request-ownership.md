@@ -55,11 +55,19 @@ Every page, the board included, loads through a dynamic import with its own
 CSS and translation chunks, so a direct visit downloads the shared runtime
 (React, the settings provider and the base dictionary) and that page's code
 only. The first page's import starts as soon as `src/main.tsx` runs. Because
-the server answers every page with the same `index.html`, the board's chunks
-cannot be listed there statically: the build
+the server answers every page with the same `index.html`, no page's chunks
+can be listed there statically: the build
 (`scripts/vite-page-preload.ts`) writes a small script ahead of the entry
-that adds `modulepreload` and style `preload` links for them only when the
-address is the board, so they download alongside the entry. The shared
+that adds `modulepreload` and style `preload` links for the board's or the
+posts page's chunks (`preloadedPages`) only when the address is that page, so
+they download alongside the entry. For the posts page the same script also
+sends its first reads (`earlyReads`): the newest posts, unless `localStorage`
+keeps a copy the page opens on, and the month index, only at an address without a
+query. `src/main.tsx` sends them the same way when a link opens the page in
+place, ahead of its code. `readScopedJson` in `src/dashboard/api.ts` hands
+each answer to the page's own read of that address once, within 15 seconds; a
+failed one is sent again by the page, and a development server sends none
+early. The shared
 settings provider owns the [theme and languages](#theme-and-language); page
 message providers extend its translator without duplicating preferences. The
 base dictionary holds the copy shared by pages (header, footer, navigation, page status and

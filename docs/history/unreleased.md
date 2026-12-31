@@ -19,6 +19,13 @@
   link and every track. Featured On and Uploads have a year rail with a bar for
   each year's count (a strip at the top on a phone), and Uploads fit five
   columns on a desktop.
+- The Posts page opens faster the first time: its posts are requested as the
+  page starts to load instead of after its code has arrived, they come 15 at a
+  time instead of 30, the server has them ready soon after each update, and a
+  phone draws the ones on screen before it lays out the rest.
+- The Posts page asks for older posts well before you reach the end, so a fast
+  scroll no longer stops there for the next batch to appear at once. On a slow
+  connection, stand-ins shaped like posts hold the place until they arrive.
 - The three languages name the same things the same way. Japanese says ポスト
   for a post in the board's headings too; Chinese says 配信 for a stream, 首映
   for a premiere and 数字版 for a digital release; and bilibili and niconico

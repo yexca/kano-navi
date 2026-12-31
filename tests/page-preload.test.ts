@@ -3,7 +3,11 @@ import test from "node:test"
 import vm from "node:vm"
 import { createTranslator } from "../src/i18n.ts"
 import { dashboardMessages } from "../src/dashboard/dashboard-i18n.ts"
-import { pageFiles, pagePreload } from "../scripts/vite-page-preload.ts"
+import {
+  earlyReads,
+  pageFiles,
+  pagePreload,
+} from "../scripts/vite-page-preload.ts"
 
 const chunk = (
   imports: string[],
@@ -59,7 +63,11 @@ function preloadsAt(html: string, pathname: string) {
     head: { appendChild: (link: (typeof links)[number]) => links.push(link) },
   }
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? ""
-  vm.runInNewContext(script, { document, location: { pathname } })
+  vm.runInNewContext(script, {
+    document,
+    location: { pathname, search: "" },
+    window: {},
+  })
   return links.map(({ rel, href, as }) =>
     [rel, as, href].filter(Boolean).join(" "),
   )
@@ -89,6 +97,80 @@ test("index.html asks for the board's files only on the board", () => {
     assert.deepEqual(preloadsAt(html, path), boardFiles, path)
   for (const path of ["/history", "/lineblog/", "/about", "/admin", "/x"])
     assert.deepEqual(preloadsAt(html, path), [], path)
+})
+
+/** Runs index.html's script at an address and reports the reads it sends. */
+function openAt(address: string, stored: Record<string, unknown> = {}) {
+  const plugin = pagePreload({ "/": board }, earlyReads)
+  ;(plugin.configResolved as (config: { base: string }) => void)({ base: "/" })
+  const { handler } = plugin.transformIndexHtml as {
+    handler: (html: string, context: object) => string
+  }
+  const html = handler(
+    '<head><script type="module" src="/assets/index.js"></script></head>',
+    { bundle, chunk: { fileName: "assets/index.js" } },
+  )
+  const sent: string[] = []
+  const window: {
+    __kanoReads?: Record<string, { response: Promise<unknown> }>
+    __kanoSendReads?: (page: string, search: string) => void
+  } = {}
+  const { pathname, search } = new URL(address, "https://example.test")
+  vm.runInNewContext(/<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "", {
+    document: {
+      createElement: () => ({}),
+      head: { appendChild() {} },
+    },
+    location: { pathname, search },
+    localStorage: {
+      getItem: (key: string) =>
+        key in stored ? JSON.stringify(stored[key]) : null,
+    },
+    window,
+    fetch: (url: string) => {
+      sent.push(url)
+      return Promise.reject(new Error("Synthetic outage"))
+    },
+  })
+  return { sent, window }
+}
+
+const postReads = ["/api/posts?page=1&pageSize=15", "/api/posts/months"]
+
+test("the posts page's first reads leave with index.html", async () => {
+  assert.deepEqual(openAt("/posts").sent, postReads)
+  assert.deepEqual(openAt("/posts/").sent, postReads)
+  // A return opens on the stored timeline and reads only the index; an
+  // address with a query asks for something else.
+  const day = 24 * 60 * 60 * 1000
+  const kept = (key: string, days: number) => ({
+    "kano-post-archive-v3": {
+      timelines: [{ key, savedAt: Date.now() - days * day }],
+    },
+  })
+  assert.deepEqual(openAt("/posts", kept("posts:until:::", 6)).sent, [
+    "/api/posts/months",
+  ])
+  // A copy the page would not open on, too old or of other posts, or a
+  // damaged one does not hold the read back.
+  for (const stored of [
+    kept("posts:until:::", 8),
+    kept("posts:until::::reply", 1),
+    { "kano-post-archive-v3": {} },
+  ])
+    assert.deepEqual(openAt("/posts", stored).sent, postReads)
+  for (const address of ["/", "/works", "/posts?kind=reply", "/admin"])
+    assert.deepEqual(openAt(address).sent, [], address)
+
+  // Another page sends them when a link opens the posts page in place, and a
+  // failed read is an empty answer, not an unhandled rejection.
+  const { sent, window } = openAt("/")
+  window.__kanoSendReads?.("/posts", "?account=synthetic")
+  assert.deepEqual(sent, [])
+  window.__kanoSendReads?.("/posts", "")
+  assert.deepEqual(sent, postReads)
+  for (const url of postReads)
+    assert.equal(await window.__kanoReads?.[url].response, null)
 })
 
 test("the preload script escapes its base", () => {

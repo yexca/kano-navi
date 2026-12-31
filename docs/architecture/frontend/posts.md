@@ -29,18 +29,20 @@ without one shows a retry above the timeline, the same one when the items
 failed too. While another kind's index loads, the
 rail keeps the one it showed, faded. The items read through `useArchive`
 from the kind's timeline of
-[`/api/posts`](../public-api/calendar-and-archives.md#bounded-public-archives), following the index's
+[`/api/posts`](../public-api/calendar-and-archives.md#bounded-public-archives), 15 a page
+(`timelinePageSizes` in `archive-query.ts`), following the index's
 revision, as the video dialog reads its own: the newest posts read alongside
-the index, a chosen month waits for this visit's index and starts the
+the index, both [ahead of the page's code](request-ownership.md), a chosen month waits for this visit's index and starts the
 timeline at the page holding the month's newest post (`timelineStartPage`,
-from the index's counts for the chosen account), the next page loads as the
-end scrolls near, and **Newer posts** above the first month reads the page
+from the index's counts for the chosen account), the next page loads while
+the end is still 6000px below the window (`READ_AHEAD` in
+`post-timeline.tsx`; the dialogs' lists use 600px), and **Newer posts** above the first month reads the page
 before it while the first post keeps its place on screen. A chosen month that
 is already loaded scrolls into view instead.
 
 The page keeps its last reads, so a return opens on them. The document keeps
 each kind's month index and the last timeline as loaded; `localStorage`
-(`kano-post-archive-v2`) keeps each kind's index and the first page of the
+(`kano-post-archive-v3`) keeps each kind's index and the first page of the
 last three timelines from their newest item, each for a week. A timeline opens
 on a kept run of the same kind, account and start without a read. Post pages carry
 no time-derived fields, so the run is read again only when this visit's index
@@ -49,7 +51,7 @@ an address whose kind and month the kept timeline holds resumes that
 timeline from its own start without a jump, so the site's navigation restores the scroll.
 Once the timeline leaves that kind, account or month, coming back places it
 from the index like any other choice.
-A change to the shape of either answer takes a new storage key, and the next write removes the earlier one. A month without the account's
+A change to the shape of either answer or to the page size takes a new storage key, and the next write removes the earlier ones. A month without the account's
 posts opens the nearest earlier month that has some (`nearestMonth` in
 `src/posts/timeline.ts`), and changing the account keeps the month in view
 that way unless the timeline is at its newest posts.
@@ -115,9 +117,16 @@ keeps its date; the page takes away their boxes, so they lie between rules
 from a rule at its left. A month that starts a year below a later one opens
 with that year in large figures under a gingham strip (decorative, since the
 month heading names the year). A lone image stands at most 440px tall, narrowing to keep
-its frame's shape, and three or four images share a 3:2 frame. Until the
-first page arrives, a few days of skeleton posts hold the column's place. The
-stand-ins (`skeletons.tsx`) take the class names of the parts they stand for,
+its frame's shape, and three or four images share a 3:2 frame. A frame takes its
+shape from the stored size before its image loads, so images never hold back
+or move the posts. Blocks below the first four, and those of a page added at
+the end, skip layout while out of view (`content-visibility: auto`) until
+idle moments lay them out, top down (`src/posts/deferred-layout.ts`). Heights
+above the reader are always real: a scroll past waiting blocks or a jump to a
+month lays them out first, and a page that returns to a remembered scroll
+position defers none. Until the first page arrives, a few days of skeleton posts
+hold the column's place, and they follow the loaded posts as more days while
+the next page is on its way. The stand-ins (`skeletons.tsx`) take the class names of the parts they stand for,
 so they follow those parts' sizes, and the timeline keeps its column whether
 or not the rail is there. Images open in
 the site's media viewer.

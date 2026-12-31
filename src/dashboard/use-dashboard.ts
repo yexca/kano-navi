@@ -20,7 +20,6 @@ export {
   type ArchiveKind,
   type ArchiveRequest,
   archiveRange,
-  TIMELINE_PAGE_SIZE,
   timelineStartPage,
 } from "./archive-query"
 export {

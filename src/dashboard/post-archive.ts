@@ -59,11 +59,14 @@ function readPostArchiveIndex(result: any): PostArchiveIndex {
  * revision. This document keeps each kind's index and the last timeline as
  * loaded; localStorage keeps each kind's index and the newest page of the
  * last few timelines from their newest post, for a week. A change to the
- * shape of either answer takes a new key.
+ * shape of either answer or to the posts' page size takes a new key.
  */
-const POST_ARCHIVE_CACHE_KEY = "kano-post-archive-v2"
+export const POST_ARCHIVE_CACHE_KEY = "kano-post-archive-v3"
 /** Earlier keys, removed on the next write. */
-const POST_ARCHIVE_RETIRED_KEYS = ["kano-post-archive-v1"]
+const POST_ARCHIVE_RETIRED_KEYS = [
+  "kano-post-archive-v1",
+  "kano-post-archive-v2",
+]
 const POST_ARCHIVE_STORED_TIMELINES = 3
 
 /** Where a post timeline starts, as the archive page asked for it. */

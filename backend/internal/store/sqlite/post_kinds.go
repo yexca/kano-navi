@@ -262,6 +262,9 @@ func (s *Store) postArchive(ctx context.Context, start, end, account, kind strin
 	}
 	args := append(append([]any{}, bounds...), filterArgs...)
 
+	// Every item counts once, under its account or none, so the counts also
+	// give the total and the page's items need no second pass over the table.
+	var total int64
 	counts := map[string]int64{}
 	countRows, err := s.db.QueryContext(ctx, `SELECT account, COUNT(*) FROM `+table+inRange+` GROUP BY 1`, bounds...)
 	if err != nil {
@@ -274,16 +277,14 @@ func (s *Store) postArchive(ctx context.Context, start, end, account, kind strin
 			_ = countRows.Close()
 			return nil, dbErr(err)
 		}
+		if account == "" || handle == strings.ToLower(account) {
+			total += count
+		}
 		if handle != "" {
 			counts[handle] = count
 		}
 	}
 	if err = errors.Join(countRows.Err(), countRows.Close()); err != nil {
-		return nil, dbErr(err)
-	}
-
-	var total int64
-	if err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+inRange+filter, args...).Scan(&total); err != nil {
 		return nil, dbErr(err)
 	}
 	readStep(ctx)

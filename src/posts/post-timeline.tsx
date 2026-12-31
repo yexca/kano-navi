@@ -17,6 +17,7 @@ import {
 } from "@/dashboard/components/archive-dialog"
 import { formatLongDate, formatMonth, formatWeekday } from "@/dashboard/format"
 import { blockSize, groupBlocksByDay } from "./blocks"
+import { useDeferredLayout } from "./deferred-layout"
 import { PostBlock } from "./post-block"
 import { RepostGroup } from "./repost-group"
 import { TimelineSkeleton } from "./skeletons"
@@ -25,6 +26,12 @@ import { TimelineSkeleton } from "./skeletons"
 const VISIBLE_MONTH_OFFSET = 140
 /** How far below the sticky controls a day's top still counts as shown. */
 const VISIBLE_DAY_SLACK = 8
+/**
+ * How far above the end the next page is asked for, in pixels: a fast flick
+ * covers about 4000 a second, and a page takes a second or more on a slow
+ * connection that is loading pictures too.
+ */
+const READ_AHEAD = 6000
 
 function dayFromKey(key: string) {
   const [year, month, day] = key.split("-").map(Number)
@@ -73,12 +80,12 @@ function postCard(root: HTMLElement, id: string) {
 /**
  * The posts page's column: stored posts, replies and reposts newest first,
  * in blocks (a post, an own thread, an account's reposts in a row), under a
- * heading per Japan month and a date per Japan day. The next page loads as the end
- * scrolls near and the month and day in view are reported as the page
- * scrolls; `jump`
- * scrolls a loaded month to the top once it is loaded. A timeline that starts
- * from an earlier month offers the newer posts above it; when they load
- * above, the post that was first stays where it was on screen.
+ * heading per Japan month and a date per Japan day. The next page loads well
+ * before the end is in view, with stand-ins in its place for a reader who
+ * gets there first, and the month and day in view are reported as the page
+ * scrolls; `jump` scrolls a loaded month to the top once it is loaded. A
+ * timeline that starts from an earlier month offers the newer posts above it;
+ * when they load above, the post that was first stays where it was on screen.
  */
 export function PostTimeline({
   archive,
@@ -128,6 +135,7 @@ export function PostTimeline({
   const items = archive?.items
   const months = useMemo(() => groupBlocksByDay(items || []), [items])
   const monthList = months.map((group) => group.month).join(",")
+  const layOut = useDeferredLayout(listRef, items)
 
   const reportRef = useRef(onVisibleMonth)
   reportRef.current = onVisibleMonth
@@ -199,6 +207,7 @@ export function PostTimeline({
     const target = find()
     if (!target) return
     jumpedRef.current = jump.nonce
+    layOut()
     shownRef.current = jump.month
     reportRef.current(jump.month)
     target.scrollIntoView?.({ block: "start", behavior: "instant" })
@@ -209,7 +218,7 @@ export function PostTimeline({
       find,
       parseFloat(getComputedStyle(target).scrollMarginTop) || 0,
     )
-  }, [jump, monthList])
+  }, [jump, monthList, layOut])
 
   // Where the first post stood before newer ones loaded above it.
   const keepRef = useRef<{ id: string; top: number } | null>(null)
@@ -360,6 +369,9 @@ export function PostTimeline({
           </section>
         )
       })}
+      {archive?.hasNext && isLoading && !newerPending ? (
+        <TimelineSkeleton />
+      ) : null}
       {archive ? (
         <ArchiveMore
           hasNext={archive.hasNext}
@@ -367,7 +379,11 @@ export function PostTimeline({
           failed={moreFailed}
           label={t("posts.loadMore")}
           onLoadMore={onLoadMore}
-          auto={{ failed: Boolean(error), loaded: archive.items.length }}
+          auto={{
+            failed: Boolean(error),
+            loaded: archive.items.length,
+            ahead: READ_AHEAD,
+          }}
           t={t}
         />
       ) : null}

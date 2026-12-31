@@ -101,7 +101,10 @@ translation state, beside events, videos and run history.
 - Every page, the homepage included, is a lazy chunk with its translations,
   requested only by its own page (`src/main.tsx`). The homepage loads the
   entry, its own chunks (preloaded from `index.html`), the local avatar and
-  banner, and its local dashboard and revision reads.
+  banner, and its local dashboard and revision reads. The posts page's chunks
+  are preloaded the same way, and
+  [its first reads](../architecture/frontend/request-ownership.md) leave with
+  them.
 
 ## Measuring a Change
 

@@ -12,6 +12,46 @@ type Bundle = Record<
 >
 
 /**
+ * The modules src/main.tsx imports for the pages a visitor most often opens
+ * first. Their code downloads alongside the entry instead of after it.
+ */
+export const preloadedPages: Record<string, readonly string[]> = {
+  "/": ["src/dashboard/dashboard-app.tsx", "src/dashboard/dashboard-i18n.ts"],
+  "/posts": ["src/posts/posts-app.tsx", "src/posts/posts-i18n.ts"],
+}
+
+/** A public read sent before the page's code has loaded. */
+export interface EarlyRead {
+  /** The address exactly as the page asks for it. */
+  url: string
+  /** Skipped when localStorage keeps this copy, which the page opens on. */
+  unlessStored?: { key: string; timeline: string; maxAgeMs: number }
+}
+
+/**
+ * What a page reads first at its bare address; an address with a query reads
+ * something else. index.html sends them for the page it opens on, and
+ * src/main.tsx for the page a link opens in place, both ahead of the page's
+ * code; readScopedJson (src/dashboard/api.ts) takes each answer once. Keep the
+ * addresses in step with archiveUrl and postMonthIndexUrl in
+ * src/dashboard/archive-query.ts, and the stored copy with archiveKey there
+ * and src/dashboard/post-archive.ts.
+ */
+export const earlyReads: Record<string, readonly EarlyRead[]> = {
+  "/posts": [
+    {
+      url: "/api/posts?page=1&pageSize=15",
+      unlessStored: {
+        key: "kano-post-archive-v3",
+        timeline: "posts:until:::",
+        maxAgeMs: 7 * 24 * 60 * 60 * 1000,
+      },
+    },
+    { url: "/api/posts/months" },
+  ],
+}
+
+/**
  * The files a lazily loaded page needs beyond what the entry already loads:
  * the chunks of the page's modules, their static imports, and their CSS.
  */
@@ -70,10 +110,13 @@ export function inlineJSON(value: unknown): string {
  * The server answers every page with the same index.html, so a page's code
  * cannot be listed there for all visitors. Instead a small script at the top
  * of index.html asks for the page's chunks before the entry runs, but only
- * when the address is that page. Keep the path rule in step with pagePath in
- * src/lib/page-path.ts.
+ * when the address is that page, and sends the page's first reads with them.
+ * Keep the path rule in step with pagePath in src/lib/page-path.ts.
  */
-export function pagePreload(pages: Record<string, readonly string[]>): Plugin {
+export function pagePreload(
+  pages: Record<string, readonly string[]>,
+  reads: Record<string, readonly EarlyRead[]> = {},
+): Plugin {
   let base = "/"
   return {
     name: "kano-page-preload",
@@ -100,7 +143,8 @@ export function pagePreload(pages: Record<string, readonly string[]>): Plugin {
         const script = `<script>
       (function () {
         var page = location.pathname.replace(/\\/+$/, "") || "/"
-        var files = ${inlineJSON(files)}[page === "/index.html" ? "/" : page]
+        if (page === "/index.html") page = "/"
+        var files = ${inlineJSON(files)}[page]
         function add(rel, href, as) {
           var link = document.createElement("link")
           link.rel = rel
@@ -109,6 +153,35 @@ export function pagePreload(pages: Record<string, readonly string[]>): Plugin {
           if (as) link.as = as
           document.head.appendChild(link)
         }
+        function stored(copy) {
+          try {
+            var kept = JSON.parse(localStorage.getItem(copy.key))
+            return kept.timelines.some(function (entry) {
+              var age = Date.now() - entry.savedAt
+              return entry.key === copy.timeline && age >= 0 && copy.maxAgeMs >= age
+            })
+          } catch (error) {
+            return false
+          }
+        }
+        var reads = ${inlineJSON(reads)}
+        var sent = (window.__kanoReads = {})
+        window.__kanoSendReads = function (page, search) {
+          if (search || !reads[page]) return
+          reads[page].forEach(function (read) {
+            if (read.unlessStored && stored(read.unlessStored)) return
+            sent[read.url] = {
+              at: Date.now(),
+              response: fetch(read.url, {
+                headers: { accept: "application/json" },
+                cache: "no-cache"
+              }).catch(function () {
+                return null
+              })
+            }
+          })
+        }
+        window.__kanoSendReads(page, location.search)
         if (!files) return
         files.scripts.forEach(function (href) { add("modulepreload", href) })
         files.styles.forEach(function (href) { add("preload", href, "style") })

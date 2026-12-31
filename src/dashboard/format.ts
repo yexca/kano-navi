@@ -195,13 +195,22 @@ export function countdownParts(value: DateInput, now = Date.now()) {
   }
 }
 
+/** One formatter per locale: building one costs far more than using it. */
+const compactFormatters = new Map<string, Intl.NumberFormat>()
+
 export function formatCompact(value: unknown, locale: string) {
   const number = Number(value)
   if (!Number.isFinite(number) || number <= 0) return ""
-  return new Intl.NumberFormat(intlLocale(locale), {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(number)
+  const name = intlLocale(locale)
+  let formatter = compactFormatters.get(name)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(name, {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    })
+    compactFormatters.set(name, formatter)
+  }
+  return formatter.format(number)
 }
 
 // ---------------------------------------------------------------------------

@@ -20,6 +20,11 @@ import { historyMove, inPlaceUrl, pagePath } from "@/lib/page-path"
 import "./index.css"
 
 declare global {
+  /**
+   * Sends a page's first reads ahead of its code (earlyReads in
+   * scripts/vite-page-preload.ts); a development server has none.
+   */
+  var __kanoSendReads: ((page: string, search: string) => void) | undefined
   var __kanoReactRoot: Root | undefined
   var __kanoRootElement: HTMLElement | null | undefined
 }
@@ -36,7 +41,8 @@ function withMessages(Page: ComponentType, messages: PageMessages) {
 
 // Keep in step with spaPages in backend/internal/httpapi/static.go.
 const routes: Record<string, () => Promise<ComponentType>> = {
-  // Keep in step with the board's preload in vite.config.ts.
+  // Keep the board's and the posts page's modules in step with
+  // preloadedPages in scripts/vite-page-preload.ts.
   "/": async () => {
     const [page, copy] = await Promise.all([
       import("@/dashboard/dashboard-app"),
@@ -126,8 +132,8 @@ if (pagePath(window.location.pathname) === "/history") {
 }
 
 // The first page's code starts loading with this module instead of after the
-// first render; for the board, index.html has already asked for it
-// (scripts/vite-page-preload.ts).
+// first render; for the board and the posts page, index.html has already asked
+// for it (scripts/vite-page-preload.ts).
 const firstPath = pagePath(window.location.pathname)
 if (Object.hasOwn(routes, firstPath)) loadPage(firstPath).catch(() => undefined)
 
@@ -269,6 +275,7 @@ function usePageNavigation() {
     const show = async (url: URL, top: number | null) => {
       const next = pagePath(url.pathname)
       const current = ++ticket
+      if (next !== shownPath) globalThis.__kanoSendReads?.(next, url.search)
       try {
         await loadPage(next)
       } catch {
@@ -349,6 +356,13 @@ function usePageNavigation() {
       if (known == null)
         window.history.replaceState({ ...event.state, kanoEntry: entry }, "")
       const top: unknown = scrolls.get(entry) ?? event.state?.kanoScroll
+      // The entry names the position before its page renders, so the posts
+      // page lays out everything above it (src/posts/deferred-layout.ts).
+      if (typeof top === "number" && event.state?.kanoScroll !== top)
+        window.history.replaceState(
+          { ...window.history.state, kanoScroll: top },
+          "",
+        )
       if (next !== shownPath || typeof top === "number")
         void show(url, typeof top === "number" ? top : null)
     }

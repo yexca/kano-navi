@@ -21,8 +21,8 @@ the latter requires an authenticated GitHub CLI.
 
 `make test-frontend` runs the frontend tests in `tests/`: the dashboard and
 admin request hooks, the month archive reads, polling, the pure view and
-filter helpers, `robots.txt`, the board's preload in `index.html` and its
-own copy, the history catalog and packaging, and the works packaging and
+filter helpers, `robots.txt`, the page preloads and early reads in
+`index.html`, the board's own copy, the history catalog and packaging, and the works packaging and
 views.
 
 The Makefile is the canonical validation entry point. GitHub Actions invokes

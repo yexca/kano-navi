@@ -30,8 +30,14 @@ export interface ArchiveRequest {
   startPage?: number
 }
 
-/** Records per timeline page; the page numbers count in these. */
-export const TIMELINE_PAGE_SIZE = 30
+/**
+ * Records per timeline page; the page numbers count in these. A post page is
+ * short, since a phone draws all of it before the first post shows. Keep the
+ * posts' in step with postPageSize in backend/internal/httpapi/post_warmer.go
+ * and earlyReads in scripts/vite-page-preload.ts; a change to it takes a new
+ * key in post-archive.ts, whose stored page would not meet the next one.
+ */
+export const timelinePageSizes = { posts: 15, videos: 30 } as const
 
 /**
  * The page of a newest-first post or video timeline that holds a month's
@@ -40,6 +46,7 @@ export const TIMELINE_PAGE_SIZE = 30
  * handle), so a chosen filter counts its own records alone.
  */
 export function timelineStartPage(
+  kind: keyof typeof timelinePageSizes,
   months: readonly ArchiveMonth[],
   month: string,
   filter: string | null | undefined,
@@ -48,7 +55,7 @@ export function timelineStartPage(
   for (const entry of months)
     if (entry.month > month)
       newer += filter ? entry.counts[filter] || 0 : entry.total
-  return Math.floor(newer / TIMELINE_PAGE_SIZE) + 1
+  return Math.floor(newer / timelinePageSizes[kind]) + 1
 }
 
 /**
@@ -93,7 +100,7 @@ export function archiveUrl(request: ArchiveRequest, page: number) {
       : (request.account
           ? `&account=${encodeURIComponent(request.account)}`
           : "") + postKindQuery(request.postKind)
-  return `/api/${request.kind}?page=${page}&pageSize=${TIMELINE_PAGE_SIZE}${until ? `&until=${until}` : ""}${filter}`
+  return `/api/${request.kind}?page=${page}&pageSize=${timelinePageSizes[request.kind]}${until ? `&until=${until}` : ""}${filter}`
 }
 
 export const rangeKey = ({ from, to }: { from: string; to: string }) =>

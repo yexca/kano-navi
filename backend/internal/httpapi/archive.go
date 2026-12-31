@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/yexca/kano-navi/backend/internal/publicview"
@@ -15,8 +16,8 @@ import (
 const archivePageSize = 30
 
 // archiveNumber reads a positive page or page size; anything else falls back.
-func archiveNumber(r *http.Request, key string, fallback int) int {
-	value, ok := parseInt10(r.URL.Query().Get(key))
+func archiveNumber(query url.Values, key string, fallback int) int {
+	value, ok := parseInt10(query.Get(key))
 	if !ok || value < 1 {
 		return fallback
 	}
@@ -59,15 +60,18 @@ func archivePayload[T any](page *sqlite.ArchivePage[T], project func(T) map[stri
 // every dated item, or of those on or before the inclusive Japan date until.
 // Its pages are kept per revision.
 func (h *Handler) posts(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	pageNumber, pageSize := archiveNumber(r, "page", 1), archiveNumber(r, "pageSize", archivePageSize)
+	h.servePostRead(w, r, h.postsRead(r.URL.Query()))
+}
+
+func (h *Handler) postsRead(query url.Values) postRead {
+	pageNumber, pageSize := archiveNumber(query, "page", 1), archiveNumber(query, "pageSize", archivePageSize)
 	ranged := query.Has("from") || query.Has("to")
 	// The store matches the account without case, so its spelling names no
 	// other read.
 	request := fmt.Sprintf("posts range=%t from=%q to=%q until=%t:%q account=%q kind=%q page=%d size=%d",
 		ranged, query.Get("from"), query.Get("to"), query.Has("until"), query.Get("until"),
 		strings.ToLower(query.Get("account")), query.Get("kind"), pageNumber, pageSize)
-	h.servePostRead(w, r, request, func(ctx context.Context) (map[string]any, error) {
+	return postRead{request: request, read: func(ctx context.Context) (map[string]any, error) {
 		var page *sqlite.ArchivePage[sqlite.PostItem]
 		var err error
 		switch {
@@ -85,7 +89,7 @@ func (h *Handler) posts(w http.ResponseWriter, r *http.Request) {
 		payload["accountCounts"] = page.AccountCounts
 		payload["accountAvatars"] = h.public(publicview.PublicAccountAvatars(page.AccountAvatars))
 		return payload, nil
-	})
+	}}
 }
 
 // postMonths serves the post archive's month index of a kind: every Japan
@@ -93,8 +97,11 @@ func (h *Handler) posts(w http.ResponseWriter, r *http.Request) {
 // counts. It also names the accounts the archive filters by, with their
 // avatars, and is kept per revision.
 func (h *Handler) postMonths(w http.ResponseWriter, r *http.Request) {
-	kind := r.URL.Query().Get("kind")
-	h.servePostRead(w, r, fmt.Sprintf("post months kind=%q", kind), func(ctx context.Context) (map[string]any, error) {
+	h.servePostRead(w, r, h.postMonthsRead(r.URL.Query().Get("kind")))
+}
+
+func (h *Handler) postMonthsRead(kind string) postRead {
+	return postRead{request: fmt.Sprintf("post months kind=%q", kind), read: func(ctx context.Context) (map[string]any, error) {
 		months, revision, err := h.store.GetPostMonths(ctx, kind)
 		if err != nil {
 			return nil, err
@@ -111,7 +118,7 @@ func (h *Handler) postMonths(w http.ResponseWriter, r *http.Request) {
 		payload["accounts"] = map[string]any{"x": accounts.X, "bilibili": accounts.Bilibili}
 		payload["accountAvatars"] = h.public(publicview.PublicAccountAvatars(avatars))
 		return payload, nil
-	})
+	}}
 }
 
 // videoMonths serves the video timeline's month index: every Japan month that
@@ -143,7 +150,7 @@ func archiveMonthsPayload(months []sqlite.ArchiveMonth, revision int64, countsKe
 // dated video, or of those on or before the inclusive Japan date until.
 func (h *Handler) videos(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	pageNumber, pageSize := archiveNumber(r, "page", 1), archiveNumber(r, "pageSize", archivePageSize)
+	pageNumber, pageSize := archiveNumber(query, "page", 1), archiveNumber(query, "pageSize", archivePageSize)
 	var page *sqlite.ArchivePage[sqlite.Video]
 	var err error
 	if query.Has("from") || query.Has("to") {
