@@ -13,12 +13,12 @@ export const WORKS_COVER_SIZES = {
   card: "(max-width: 480px) 45vw, (max-width: 900px) 30vw, 200px",
   sheet: "(max-width: 720px) 90vw, 340px",
   edition: "64px",
-  row: "72px",
+  row: "44px",
   label: "96px",
-  trio: "(max-width: 820px) 40vw, 240px",
-  figure: "(max-width: 820px) 40vw, 240px",
+  trio: "(max-width: 560px) 70px, 140px",
+  figure: "(max-width: 560px) 70px, 140px",
   discPhoto: "64px",
-  upload: "(max-width: 560px) 45vw, 300px",
+  upload: "(max-width: 560px) 136px, 220px",
 } as const
 
 /**

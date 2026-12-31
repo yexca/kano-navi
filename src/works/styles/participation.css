@@ -5,33 +5,32 @@
   list-style: none;
 }
 
+/* A release is one line: a small cover, then a button that opens the rest. */
 .credit-row {
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  gap: 24px;
-  padding: 24px 0;
-  border-top: 1px solid var(--rule);
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 16px;
+  border-bottom: 1px solid color-mix(in oklab, var(--rule) 65%, transparent);
 }
 
-.credit-row:first-child {
-  padding-top: 0;
-  border-top: 0;
+.credit-list {
+  margin-top: -12px;
 }
 
 .credit-cover {
   display: grid;
-  width: 88px;
-  height: 88px;
+  width: 44px;
+  height: 44px;
   overflow: hidden;
   place-items: center;
   border-radius: 4px;
   background: var(--sunken);
-  box-shadow: 0 12px 24px -14px rgb(20 20 19 / 0.45);
   transition: transform 400ms var(--works-ease);
 }
 
 button.credit-cover:hover {
-  transform: translateY(-3px) rotate(-1.5deg);
+  transform: translateY(-2px) rotate(-1.5deg);
 }
 
 .credit-cover img {
@@ -46,10 +45,95 @@ button.credit-cover:hover {
   font-size: 0;
 }
 
+.credit-toggle {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 42px minmax(0, 1fr) minmax(0, 170px) 164px 16px;
+  align-items: center;
+  column-gap: 16px;
+  padding: 9px 0;
+  color: inherit;
+  text-align: left;
+}
+
+.credit-toggle time {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
 .credit-copy {
   display: grid;
-  gap: 10px;
   min-width: 0;
+}
+
+.credit-copy > *,
+.credit-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.credit-copy strong {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.4;
+  transition: color 200ms ease;
+}
+
+.credit-songs,
+.credit-label {
+  color: var(--soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.credit-songs::before {
+  margin-right: 6px;
+  color: var(--works-clay);
+  content: "♪";
+  content: "♪" / "";
+}
+
+.credit-label {
+  font-size: 12px;
+}
+
+.credit-toggle .works-tags {
+  gap: 4px 6px;
+  justify-content: flex-end;
+}
+
+.credit-toggle > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--soft);
+  transition: rotate 240ms var(--works-ease);
+}
+
+.credit-toggle:hover strong,
+.credit-row[data-open] .credit-copy strong {
+  color: var(--works-clay);
+}
+
+.credit-row[data-open] .credit-toggle > svg {
+  rotate: 45deg;
+}
+
+/* An open release shows in full what its line cuts short. */
+.credit-row[data-open] .credit-copy > * {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The rest lines up with the title. */
+.credit-more {
+  display: grid;
+  grid-column: 2;
+  gap: 12px;
+  margin-left: 58px;
+  padding: 4px 0 20px;
 }
 
 .credit-meta {
@@ -63,92 +147,87 @@ button.credit-cover:hover {
   letter-spacing: 0.04em;
 }
 
-.credit-meta time {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.credit-copy h3 {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: clamp(19px, 2vw, 23px);
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-.credit-copy h3 a {
-  transition: color 200ms ease;
-}
-
-.credit-copy h3 a:hover {
-  color: var(--works-clay);
-}
-
-.credit-copy h3 svg {
-  display: inline;
-  width: 14px;
-  height: 14px;
-  margin-left: 6px;
-  color: var(--soft);
-  vertical-align: baseline;
-}
-
-.credit-tracks {
-  gap: 2px;
-}
-
-.credit-tracks li {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  gap: 8px;
-  padding: 6px 0 6px 14px;
-  border-left: 2px solid var(--works-clay);
-  font-size: 14px;
-}
-
-.credit-tracks .works-track-no {
-  color: var(--works-clay);
-}
-
-.credit-details summary {
+.credit-source {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: var(--soft);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  list-style: none;
-  transition: color 200ms ease;
-}
-
-.credit-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.credit-details summary::after {
-  content: "+";
-  font-size: 13px;
-}
-
-.credit-details[open] summary::after {
-  content: "−";
-}
-
-.credit-details summary:hover {
+  gap: 3px;
   color: var(--works-clay);
+  font-weight: 600;
 }
 
-.credit-details summary svg {
-  width: 14px;
-  height: 14px;
+.credit-source:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.credit-details[open] summary {
-  margin-bottom: 10px;
+.credit-source svg {
+  width: 12px;
+  height: 12px;
+}
+
+.credit-more .works-tracklist ol {
+  display: block;
+  columns: 300px 2;
+  column-gap: 32px;
+}
+
+.credit-more .works-tracklist li {
+  padding: 5px 0;
+  break-inside: avoid;
+  font-size: 13.5px;
+}
+
+@media (max-width: 960px) {
+  .credit-toggle {
+    grid-template-columns: 42px minmax(0, 1fr) auto 16px;
+  }
+
+  .credit-label {
+    display: none;
+  }
+}
+
+/* On a phone the date and the part taken stand over the title. */
+@media (max-width: 560px) {
+  .credit-row {
+    column-gap: 12px;
+  }
+
+  .credit-toggle {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 10px;
+  }
+
+  .credit-toggle time {
+    font-size: 10.5px;
+  }
+
+  .credit-copy {
+    grid-row: 2;
+    grid-column: 1 / span 2;
+  }
+
+  .credit-copy strong {
+    font-size: 15px;
+  }
+
+  .credit-toggle .works-tags {
+    justify-content: flex-start;
+  }
+
+  .credit-toggle .tag {
+    padding: 0 6px;
+    font-size: 9.5px;
+    line-height: 15px;
+  }
+
+  .credit-toggle > svg {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+  }
+
+  .credit-more {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
 }

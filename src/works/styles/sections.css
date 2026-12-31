@@ -1,18 +1,15 @@
-.works-sections {
-  margin-top: 64px;
-}
-
 .works .works-tabs {
   display: flex;
   width: 100%;
   height: auto;
+  align-self: end;
   justify-content: flex-start;
-  gap: 36px;
+  gap: 30px;
   /* Room for the keyboard focus outline, which the scroller would clip. */
   padding: 6px 6px 0;
-  margin-inline: -6px;
+  /* The chosen tab's underline covers the header's rule. */
+  margin: 18px -6px -1px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--rule);
   border-radius: 0;
   background: transparent;
   scrollbar-width: none;
@@ -22,13 +19,13 @@
   position: relative;
   flex: none;
   gap: 2px;
-  padding: 0 0 14px;
+  padding: 0 0 11px;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--soft);
   font-family: var(--font-serif);
-  font-size: clamp(19px, 2.2vw, 26px);
+  font-size: clamp(18px, 1.8vw, 22px);
   font-weight: 400;
   letter-spacing: -0.01em;
   transition: color 200ms ease;
@@ -87,7 +84,7 @@
  */
 .works-panel {
   min-height: 100vh;
-  padding-top: 28px;
+  padding-top: 16px;
 }
 
 .works-toolbar {
@@ -95,7 +92,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 12px;
-  margin-bottom: 28px;
+  margin-bottom: 16px;
 }
 
 /* The filter track starts the row; search and the order icon end it. */
@@ -151,7 +148,7 @@
  * they read as switches rather than more choices of the track.
  */
 .works-toolbar:has(+ .works-flags) {
-  margin-bottom: 14px;
+  margin-bottom: 8px;
 }
 
 .works-flags {
@@ -159,7 +156,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 20px;
-  margin-bottom: 28px;
+  margin-bottom: 16px;
 }
 
 .works-flag {
@@ -310,37 +307,88 @@
   outline: none;
 }
 
+/* A dated section: its years in a rail beside the list. */
+.works-dated {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  column-gap: 28px;
+}
+
+.works-rail {
+  position: sticky;
+  top: 84px;
+  align-self: start;
+}
+
+.works-rail ol,
 .works-years {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Each year keeps its numeral in a column beside its works. */
-.works-year {
+.works-rail li > * {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 12px 32px;
-  padding: 40px 0;
-  border-top: 1px solid var(--rule);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  padding: 4px 0;
+  color: var(--soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: color 200ms ease;
 }
 
-.works-year:first-child {
-  border-top: 0;
+.works-rail li > span {
+  opacity: 0.4;
+}
+
+.works-rail i {
+  width: max(3px, calc(var(--share) * 100%));
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--soft) 34%, transparent);
+  transition: width 260ms var(--works-ease);
+}
+
+.works-rail a:hover {
+  color: var(--ink);
+}
+
+.works-rail a:focus-visible {
+  outline: 2px solid var(--works-clay);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.works-rail a[aria-current] {
+  color: var(--works-clay);
+}
+
+.works-rail a[aria-current] i {
+  background: var(--works-clay);
+}
+
+/* A year opens with its numeral and count on a rule over its works. */
+.works-year {
+  padding-bottom: 26px;
+  scroll-margin-top: -8px;
 }
 
 .works-year-label {
-  position: sticky;
-  top: 88px;
-  display: grid;
-  align-self: start;
-  gap: 8px;
-  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .works-year-label span {
   font-family: var(--font-serif);
-  font-size: clamp(34px, 4vw, 52px);
+  font-size: 26px;
   font-weight: 400;
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: -0.02em;
@@ -356,25 +404,116 @@
   text-transform: uppercase;
 }
 
+/* The notes on the whole collection close the page. */
+.works-notes {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.works-caveat {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  color: var(--soft);
+  font-size: 13.5px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.works-caveat svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  color: var(--works-clay);
+}
+
+.works-caveat a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(
+    in oklab,
+    var(--works-clay) 60%,
+    transparent
+  );
+  text-underline-offset: 3px;
+  transition: color 200ms ease;
+}
+
+.works-caveat a:hover {
+  color: var(--works-clay);
+}
+
+/* The date the collection covers, in line with the caveat's words. */
+.works-updated {
+  margin: 6px 0 0 25px;
+  color: var(--soft);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+}
+
+/* The years become a strip of columns that stays under the header. */
 @media (max-width: 720px) {
-  .works .works-tabs {
-    gap: 18px;
+  .works-dated {
+    display: block;
   }
 
-  .works .works-tabs [role="tab"] {
-    font-size: 17px;
+  .works-rail {
+    z-index: 5;
+    top: 60px;
+    margin-inline: calc(var(--gutter) * -1);
+    padding-inline: calc(var(--gutter) - 4px);
+    background: color-mix(in oklab, hsl(var(--background)) 93%, transparent);
+    backdrop-filter: blur(10px);
+  }
+
+  .works-rail ol {
+    display: flex;
+  }
+
+  .works-rail li {
+    flex: 1 1 0;
+  }
+
+  .works-rail li > * {
+    display: flex;
+    height: 48px;
+    flex-direction: column-reverse;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 0 0 7px;
+    font-size: 11px;
+    line-height: 1;
+  }
+
+  .works-rail-century {
+    display: none;
+  }
+
+  .works-rail i {
+    width: 6px;
+    height: max(2px, calc(var(--share) * 22px));
+    border-radius: 2px;
+  }
+
+  .works .works-tabs {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    margin-top: 10px;
+  }
+
+  .works-years {
+    padding-top: 8px;
   }
 
   .works-year {
-    grid-template-columns: 1fr;
-    padding: 28px 0;
-  }
-
-  .works-year-label {
-    position: static;
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
+    padding-bottom: 20px;
+    /* The strip takes 48px under the header. */
+    scroll-margin-top: 34px;
   }
 
   .works-search {
@@ -382,30 +521,22 @@
   }
 }
 
-/*
- * On a phone the filter chips run in one row that scrolls sideways from the
- * screen's left edge, the order is one icon at that row's right end, search
- * and the check boxes take the rows below, and the type steps down with the
- * hero's.
- */
-@media (max-width: 480px) {
-  .works-sections {
-    margin-top: 48px;
-  }
-
+@media (max-width: 560px) {
   .works .works-tabs {
-    gap: 16px;
+    gap: 14px;
   }
 
   .works .works-tabs [role="tab"] {
-    padding-bottom: 12px;
-    font-size: 16px;
+    font-size: 16.5px;
   }
+}
 
-  .works-panel {
-    padding-top: 20px;
-  }
-
+/*
+ * On a phone the filter chips run in one row that scrolls sideways from the
+ * screen's left edge, the order is one icon at that row's right end, search
+ * and the check boxes take the rows below.
+ */
+@media (max-width: 480px) {
   .works-toolbar {
     gap: 10px 8px;
   }
@@ -458,15 +589,6 @@
     gap: 5px;
     padding: 5px 12px;
     font-size: 12.5px;
-  }
-
-  .works-year {
-    gap: 20px;
-    padding: 24px 0;
-  }
-
-  .works-year-label span {
-    font-size: 28px;
   }
 
   .works-year-label small {

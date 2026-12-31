@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react"
+import type { ReactNode } from "react"
 import type { Locale, Translator } from "@/types"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowUpRight, AudioLines, Disc3, Tv } from "lucide-react"
@@ -16,7 +16,6 @@ import {
   discsOf,
   firstEdition,
   fullDate,
-  groupByYear,
   personalReleases,
   uploadLinks,
 } from "./content"
@@ -156,12 +155,13 @@ export function frontCover(release: PersonalRelease) {
 
 function ReleaseCard({
   release,
-  index,
+  year,
   t,
   onOpen,
 }: {
   release: PersonalRelease
-  index: number
+  /** The year standing over the first of its releases. */
+  year: string | null
   t: Translator
   onOpen: () => void
 }) {
@@ -172,7 +172,8 @@ function ReleaseCard({
     release.cancelled ? t("works.cancelled") : "",
   ].filter(Boolean)
   return (
-    <li className="release-card" style={{ "--order": index } as CSSProperties}>
+    <li className="release-card">
+      {year ? <h3 className="release-year">{year}</h3> : null}
       <button type="button" aria-haspopup="dialog" onClick={onOpen}>
         <Sleeve
           cover={frontCover(release)}
@@ -190,10 +191,10 @@ function ReleaseCard({
           {release.unit ? (
             <span className="release-unit">{release.unit}</span>
           ) : null}
+          {aside.length ? (
+            <span className="release-editions">{aside.join(" · ")}</span>
+          ) : null}
         </span>
-        {aside.length ? (
-          <span className="release-editions">{aside.join(" · ")}</span>
-        ) : null}
       </button>
     </li>
   )
@@ -917,6 +918,7 @@ export function ReleaseSheet({
   )
 }
 
+/** One run of covers; a year stands over the first of its releases. */
 export function PersonalView({
   t,
   onOpenRelease,
@@ -926,13 +928,11 @@ export function PersonalView({
 }) {
   const [filter, setFilter] = useState<PersonalFilter>("all")
   const [order, setOrder] = useState<Order>("newest")
-  const groups = useMemo(
+  const shown = useMemo(
     () =>
-      groupByYear(
-        byDate(
-          personalReleases.filter((release) => keep(release, filter)),
-          order,
-        ),
+      byDate(
+        personalReleases.filter((release) => keep(release, filter)),
+        order,
       ),
     [filter, order],
   )
@@ -954,30 +954,21 @@ export function PersonalView({
         />
         <OrderToggle order={order} onChange={setOrder} t={t} />
       </div>
-      {groups.length ? (
-        <ol className="works-years">
-          {groups.map((group) => (
-            <li key={group.year} className="works-year">
-              <h3 className="works-year-label">
-                <span>{group.year}</span>
-                <small>
-                  {t("works.releaseCount", { count: group.items.length })}
-                </small>
-              </h3>
-              <ul className="release-grid">
-                {group.items.map((release, index) => (
-                  <ReleaseCard
-                    key={release.id}
-                    release={release}
-                    index={index}
-                    t={t}
-                    onOpen={() => onOpenRelease(release.id)}
-                  />
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
+      {shown.length ? (
+        <ul className="release-grid">
+          {shown.map((release, index) => {
+            const year = release.date.slice(0, 4)
+            return (
+              <ReleaseCard
+                key={release.id}
+                release={release}
+                year={shown[index - 1]?.date.startsWith(year) ? null : year}
+                t={t}
+                onOpen={() => onOpenRelease(release.id)}
+              />
+            )
+          })}
+        </ul>
       ) : (
         <p className="works-empty">
           <Disc3 aria-hidden="true" />

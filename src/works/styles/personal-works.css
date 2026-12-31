@@ -1,37 +1,67 @@
+/* One run of covers under a ruled line that names each year where it starts. */
 .release-grid {
+  --column-gap: 28px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 44px 28px;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 26px var(--column-gap);
   margin: 0;
   padding: 0;
+  /* The last card's rule reaches a gap further than the grid. */
+  overflow-x: clip;
   list-style: none;
 }
 
 .release-card {
   position: relative;
+  padding-top: 34px;
 }
 
 .release-card:hover {
   z-index: 2;
 }
 
+.release-card::before {
+  position: absolute;
+  top: 12px;
+  right: calc(var(--column-gap) * -1);
+  left: 0;
+  height: 1px;
+  background: var(--rule);
+  content: "";
+}
+
+.release-year {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding-right: 10px;
+  background: hsl(var(--background));
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 400;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 25px;
+}
+
 .release-card button {
   display: grid;
   width: 100%;
-  gap: 16px;
+  gap: 12px;
   color: inherit;
   text-align: left;
 }
 
 .release-copy {
   display: grid;
-  gap: 6px;
+  gap: 3px;
   min-width: 0;
 }
 
 .release-copy strong {
   font-family: var(--font-serif);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: -0.005em;
   line-height: 1.25;
@@ -51,17 +81,17 @@
 }
 
 .release-editions {
-  margin-top: -8px;
   font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 560px) {
   .release-grid {
+    --column-gap: 16px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 36px 16px;
+    row-gap: 20px;
   }
 
   .release-copy strong {

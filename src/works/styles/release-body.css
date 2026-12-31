@@ -127,8 +127,7 @@
   gap: 16px;
 }
 
-.works-tracklist ol,
-.credit-tracks {
+.works-tracklist ol {
   display: grid;
   margin: 0;
   padding: 0;

@@ -53,6 +53,7 @@ import {
   type Order,
 } from "./works-controls"
 import { WORKS_COVER_SIZES } from "./works-media"
+import { YearRail, yearId } from "./year-rail"
 
 const uploads = data as Upload[]
 
@@ -508,29 +509,36 @@ export function UploadsView() {
         {t("works.uploadCount", { count: shown })}
       </p>
       {groups.length ? (
-        <ol className="works-years">
-          {groups.map((group) => (
-            <li key={group.year} className="works-year">
-              <h3 className="works-year-label">
-                <span>{group.year}</span>
-                <small>
-                  {t("works.uploadCount", { count: group.items.length })}
-                </small>
-              </h3>
-              <ul className="upload-grid">
-                {group.items.map((upload, index) => (
-                  <UploadCard
-                    key={upload.id}
-                    upload={upload}
-                    index={index}
-                    stored={stored?.[upload.id]}
-                    loading={loading}
-                  />
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
+        <div className="works-dated">
+          <YearRail all={listed} groups={groups} order={order} />
+          <ol className="works-years">
+            {groups.map((group) => (
+              <li
+                key={group.year}
+                className="works-year"
+                id={yearId(group.year)}
+              >
+                <h3 className="works-year-label">
+                  <span>{group.year}</span>
+                  <small>
+                    {t("works.uploadCount", { count: group.items.length })}
+                  </small>
+                </h3>
+                <ul className="upload-grid">
+                  {group.items.map((upload, index) => (
+                    <UploadCard
+                      key={upload.id}
+                      upload={upload}
+                      index={index}
+                      stored={stored?.[upload.id]}
+                      loading={loading}
+                    />
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </div>
       ) : (
         <p className="works-empty">{t("works.empty")}</p>
       )}

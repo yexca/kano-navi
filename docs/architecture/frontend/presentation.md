@@ -57,7 +57,11 @@ page keeps its section in the `?view=` query, replacing the current entry
 when a visitor switches sections, and `?release=<id>` opens that release's
 sheet once and is then dropped from the address; the personal works build with the page,
 and the participation and upload sections are their own chunks that load
-the first time they show, with a retry on failure. The side the trilogy
+the first time they show, with a retry on failure. Their year rail
+(`year-rail.tsx`) links to a fragment for each year and goes to the year the
+address names once the section has loaded; switching sections drops the
+fragment. The year being read comes from `src/lib/use-active-year.ts`, which
+Journey's year map shares. The side the trilogy
 scene shows is kept in `localStorage` (`kano-works-trilogy-side`). A release opens in a
 native modal sheet (`works-sheet.tsx`), and covers open in the shared image
 viewer above it. Covers load from `/media/works/<name>`; see

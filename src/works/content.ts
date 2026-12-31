@@ -68,6 +68,40 @@ export function groupByYear<T extends { date: string }>(items: T[]) {
   return groups
 }
 
+/**
+ * Every year with records, in the list's order: how many of its records the
+ * list shows, and that count's share of the busiest year's records.
+ */
+export function yearBars(
+  all: { date: string }[],
+  groups: { year: string; items: unknown[] }[],
+  order: "newest" | "oldest",
+) {
+  const totals = new Map<string, number>()
+  for (const { date } of all) {
+    const year = date.slice(0, 4)
+    totals.set(year, (totals.get(year) ?? 0) + 1)
+  }
+  const busiest = Math.max(1, ...totals.values())
+  const shown = new Map(groups.map((group) => [group.year, group.items.length]))
+  const years = [...totals.keys()].sort()
+  if (order === "newest") years.reverse()
+  return years.map((year) => {
+    const count = shown.get(year) ?? 0
+    return { year, count, share: count / busiest }
+  })
+}
+
+/** The tracks Kano is on, those a search names first. */
+export function kanoTracks<
+  T extends { title: string; credit: string; kano: boolean },
+>(tracks: T[], query: string) {
+  const kano = tracks.filter((track) => track.kano)
+  if (!query.trim()) return kano
+  const named = (track: T) => matches(query, track.title, track.credit)
+  return [...kano.filter(named), ...kano.filter((track) => !named(track))]
+}
+
 /** Records by Japan date, newest or oldest first; ties keep their order. */
 export function byDate<T extends { date: string }>(
   items: T[],

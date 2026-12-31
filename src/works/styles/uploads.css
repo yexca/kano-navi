@@ -1,7 +1,7 @@
 .upload-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
-  gap: 32px 24px;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 24px 20px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -10,7 +10,7 @@
 .upload-card {
   display: grid;
   align-content: start;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -133,12 +133,12 @@ a.upload-art:hover .upload-print::after {
   align-self: end;
   overflow: hidden;
   font-family: var(--font-serif);
-  font-size: 21px;
+  font-size: 17px;
   letter-spacing: -0.01em;
   line-height: 1.15;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
 }
 
 .upload-print-artist {
@@ -155,7 +155,7 @@ a.upload-art:hover .upload-print::after {
   right: 12px;
   max-width: none !important;
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 17px;
   line-height: 1;
   opacity: 0.85;
 }
@@ -247,7 +247,7 @@ a.upload-art:hover .upload-print::after {
   align-self: end;
   overflow: hidden;
   font-family: var(--font-serif);
-  font-size: 14px;
+  font-size: 12.5px;
   letter-spacing: -0.01em;
   line-height: 1.15;
   overflow-wrap: break-word;
@@ -514,30 +514,27 @@ span.upload-links {
 }
 
 /*
- * The uploads after the collection date sit above the toolbar, laid out like
- * a year of the list: the heading in the side column, a hairline below.
+ * The uploads after the collection date sit above the toolbar and open like
+ * a year of the list: a heading on a rule over the grid.
  */
 .works-recent {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 12px 32px;
-  margin: 0 0 32px;
-  padding: 8px 0 40px;
-  border-bottom: 1px solid var(--rule);
+  margin-bottom: 28px;
 }
 
 .works-recent-label {
-  position: sticky;
-  top: 88px;
-  display: grid;
-  align-self: start;
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .works-recent-label h3 {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(24px, 2.6vw, 32px);
+  font-size: 22px;
   font-weight: 400;
   letter-spacing: -0.015em;
   line-height: 1.1;
@@ -605,17 +602,6 @@ span.upload-links {
 .works-recent .upload-title .translation-mark {
   margin-left: 4px;
   vertical-align: 0.1em;
-}
-
-@media (max-width: 720px) {
-  .works-recent {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 0 0 28px;
-  }
-
-  .works-recent-label {
-    position: static;
-  }
 }
 
 /* On a phone each upload is a row: its thumbnail beside its words. */

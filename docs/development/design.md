@@ -74,9 +74,10 @@ introduce a separate token system for a single page.
   both themes, sets names and figures in a serif, separates with hairlines
   and outlined chips, and lets each cover's record slide out of its sleeve
   (a photo of the real disc where there is one; where no disc was pressed,
-  the cover printed on a disc with a clear hub). The header sets the
-  figures cut from the acoustic cover trilogy's covers in a small landscape,
-  which in one column sits between the title and the lead:
+  the cover printed on a disc with a clear hub). The header is one compact
+  block: title, lead and section tabs at its start and, standing on the line
+  under the tabs at its end (beside the lead on narrow screens), the figures cut from
+  the acoustic cover trilogy's covers in a small landscape:
   each album's grooved disc sinks behind two far ridges like a setting sun,
   and the figures stand and sit on curved grassy ground with flowers in the
   three albums' colours, the land fading out at its edges. The scene has two
@@ -84,8 +85,10 @@ introduce a separate token system for a single page.
   record at its top right turns over to flip them while one and two sink and rise in
   their new places and the ground and flowers morph between the sides'
   curves, and this device remembers the side. It falls back to
-  the trilogy's sleeves when a cutout is missing. A cover shelf of Kano's own releases by year opens
-  a sheet for each release, one size for every release and edition. Its
+  the trilogy's sleeves when a cutout is missing. Kano's own releases are one
+  unbroken shelf of covers under a ruled line that names each year over its
+  first release. Each opens
+  a sheet, one size for every release and edition. Its
   left pane holds the sleeve over a blurred wash of the cover, the label, one
   row of figures, and a card for each edition with that edition's cover and
   format, the chosen one drawn in ink. Choosing another edition or cover
@@ -114,10 +117,14 @@ introduce a separate token system for a single page.
   closed sheet returns focus only to the control that opened it, and the
   section panels take no focus themselves, so a tap or a drag on their empty
   space draws no focus ring. The official discography is a small pill after
-  the years in the eyebrow. On phones the English title fits one
+  the years in the eyebrow, and the notes on the whole collection close the
+  page. On phones the English title fits one
   line, the filter chips scroll sideways in one row, and a cover's record
-  rises only while a finger is on it. The works she
-  is featured on are a list; her uploads are a grid of 16:9 covers (on phones
+  rises only while a finger is on it. The two dated sections have a sticky
+  year rail at the list's start, a bar for each year's count, which on narrow
+  screens is a strip of columns under the header. The works she
+  is featured on are one line each, opening in place to the details and every
+  track; her uploads are a grid of 16:9 covers (on phones
   a list of rows, thumbnail beside words), with the site marks as small icons
   at the end of the date line; at the end of the title a disc opens a menu
   of the albums including the recording and, for an upload of many songs,
@@ -126,7 +133,7 @@ introduce a separate token system for a single page.
   or for a TmBox-only upload a jewel case in those tones, its sleeve printed
   with the title and a silver disc sliding out, as TmBox showed a track.
   Uploads after the collection date sit above the toolbar like a year of
-  the list, the heading in its side column, each card with an outlined mark
+  the list, the heading on a rule over them, each card with an outlined mark
   under its title for found automatically or added by hand (in clay); two
   rows of the grid, or four of the phone list, show until a pill under them
   opens the rest.

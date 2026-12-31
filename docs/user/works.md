@@ -1,30 +1,37 @@
 # Works
 
 The Works page collects Kano's discography from the first covers in 2010 to
-the latest releases. The top of the page (on a phone, just under the title) shows the acoustic cover trilogy
-_one_, _two_ and _three_ as the girl from each cover on a small landscape of
-rolling hills, each before a disc in that album's colour; select a figure to
-open the album. Like a record, the scene has two sides: side A keeps album
-order, and side B leads with _two_. The small record at the top right of the scene flips
-it, and the page remembers the side on that device. A note there says the sections do not strictly
-follow who holds each work's rights and that, with this many works, some
-details may be wrong, and welcomes corrections and feedback on GitHub; its
-link opens a correction form that asks for the work, what is wrong and a
-source.
-Under it, the page names the date its releases and uploads cover; later
-works are added when the collection is next updated.
+the latest releases. At the top right, beside the title, the acoustic cover
+trilogy _one_, _two_ and _three_ stands as the girl from each cover on a small
+landscape of rolling hills, each before a disc in that album's colour; select
+a figure to open the album. Like a record, the scene has two sides: side A
+keeps album order, and side B leads with _two_. The small record at the top
+right of the scene flips it, and the page remembers the side on that device.
 **Official discography**, beside the years at the top, opens the official
-site's list. Pick a section with
-the tabs below, each counting its works; the address remembers the section,
-so a link can open it directly. Within a section, each filter choice counts
-what the list shows once it is picked, with the search and the other filters
-as they are.
+site's list.
+
+Pick a section with the tabs under the title, each counting its works; the
+address remembers the section, so a link can open it directly. Within a
+section, each filter choice counts what the list shows once it is picked,
+with the search and the other filters as they are.
+
+Featured On and Uploads list their works by year, with every year beside the
+list and a bar for how many works it shows; on a phone the years are a strip
+that stays at the top. Select a year to go to it. The year being read is
+marked, and a year the filters leave empty is dimmed.
+
+A note at the end of the page says the sections do not strictly follow who
+holds each work's rights and that, with this many works, some details may be
+wrong, and welcomes corrections and feedback on GitHub; its link opens a
+correction form that asks for the work, what is wrong and a source. Under it,
+the page names the date its releases and uploads cover; later works are added
+when the collection is next updated.
 
 ## Own Releases
 
 Albums, singles and doujin works released under Kano's own name or her
-units' (MKLNtic and Weekend Paradise), shown as a shelf of covers by year,
-newest first. Filter the shelf by format (albums, singles and EPs, doujin)
+units' (MKLNtic and Weekend Paradise), shown as one shelf of covers, newest
+first, with each year named over its first work. Filter the shelf by format (albums, singles and EPs, doujin)
 or show only the unit works, and switch to oldest first with the order icon
 at the end of the filters (on a phone, the filters scroll sideways). Each cover is marked
 with its format, with **Digital** when it was released for download or
@@ -67,11 +74,13 @@ does not link to the seller.
 ## Featured On
 
 Compilations, other artists' albums and game or anime music with tracks Kano
-sang, wrote lyrics for, voiced or guested on. Each entry shows its label,
-event and catalog number, what Kano did, and the tracks she is on. **Full
-tracklist** lists every track with hers highlighted. The title links to the
-database or shop page the record follows. Filter by vocals, lyrics or other
-parts, or search titles, tracks and circles.
+sang, wrote lyrics for, voiced or guested on. Each work is one line: its
+cover, date and title, the tracks Kano is on, its label (on a wide screen) and
+what Kano did. Select the line to open the rest: the event and catalog number,
+a link to the database or shop page the record follows, and every track with
+hers highlighted. Select the cover to view it in full. Filter by vocals,
+lyrics or other parts, or search titles, tracks and circles; a search puts the
+track it found first on its line.
 
 ## Uploads
 
@@ -107,7 +116,7 @@ list leaves those entries out, and the **Deleted** check box with them,
 unless the site shows them; an entry with a video left stays. **Clear**
 resets the kind, the check boxes and the search.
 
-The list runs to the date the page header names. Songs posted after it
+The list runs to the date the note at the end of the page names. Songs posted after it
 appear above the list under **Newer uploads**, newest first: song uploads
 and premieres the site finds by itself are marked **Found automatically**,
 and those the site's editor adds are marked **Added by hand**. Each shows

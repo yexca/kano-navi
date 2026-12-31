@@ -1,6 +1,6 @@
 import type { Locale, Translator } from "@/types"
 import type { CSSProperties } from "react"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import {
   ArrowRight,
   ArrowUpRight,
@@ -24,6 +24,7 @@ import {
 import { useAppSettings } from "@/app-settings"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { tokyoParts } from "@/lib/tokyo-time"
+import { useActiveYear } from "@/lib/use-active-year"
 import { ExternalLink } from "@/site/links"
 import { MediaDialog, stepIndex } from "@/site/media-dialog"
 import { usePageMeta } from "@/site/page-meta"
@@ -141,44 +142,6 @@ const itemsByYear = Object.fromEntries(
   groupByYear(allMilestones).map((group) => [group.year, group.items]),
 )
 
-/** The year whose section last reached where a jump to it stops. */
-function useActiveYear(years: string[]) {
-  const [active, setActive] = useState<string | null>(null)
-  const key = years.join(" ")
-  useEffect(() => {
-    const list = key ? key.split(" ") : []
-    let frame = 0
-    const update = () => {
-      frame = 0
-      const padding = parseFloat(
-        getComputedStyle(document.documentElement).scrollPaddingTop,
-      )
-      let current: string | null = null
-      for (const year of list) {
-        const element = document.getElementById(`year-${year}`)
-        if (!element) continue
-        const margin = parseFloat(getComputedStyle(element).scrollMarginTop)
-        // A jump may stop a fraction of a pixel short.
-        if (element.getBoundingClientRect().top > padding + margin + 2) break
-        current = year
-      }
-      setActive(current)
-    }
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(update)
-    }
-    update()
-    window.addEventListener("scroll", schedule, { passive: true })
-    window.addEventListener("resize", schedule)
-    return () => {
-      window.cancelAnimationFrame(frame)
-      window.removeEventListener("scroll", schedule)
-      window.removeEventListener("resize", schedule)
-    }
-  }, [key])
-  return active
-}
-
 /** The identities as portraits side by side: the page's art and its filter. */
 function IdentityStrip({
   chosen,
@@ -270,6 +233,7 @@ function YearMap({
   )
   const active = useActiveYear(
     years.filter((year) => itemsByYear[year]?.some(matches)),
+    "year-",
   )
   return (
     <nav className="year-map" aria-label={t("history.jumpYear")}>
