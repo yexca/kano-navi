@@ -154,7 +154,7 @@ function journeyUpdatedAt() {
 
 /** The body of GET /api/journey. */
 export function journeyApiBody() {
-  const portraits = new Map(fixedMedia.map((item) => [item.id, item]))
+  const portraits = new Map(historyMedia.map((item) => [item.id, item]))
   return {
     updatedAt: journeyUpdatedAt(),
     branches: branches.map((branch) => {
@@ -164,7 +164,7 @@ export function journeyApiBody() {
         tone: branch.tone,
         since: branch.since,
         label: textOf(branch.label),
-        portrait: portrait ? fixedMediaOf(portrait) : null,
+        portrait: portrait ? mediaOf(portrait) : null,
       }
     }),
     milestones: (milestones as Milestone[]).map((milestone) => ({

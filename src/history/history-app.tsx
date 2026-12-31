@@ -1,6 +1,6 @@
 import type { Locale, Translator } from "@/types"
-import { tokyoParts } from "@/lib/tokyo-time"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import type { CSSProperties } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   ArrowRight,
   ArrowUpRight,
@@ -17,11 +17,13 @@ import {
   Ticket,
   TrainFront,
   Users,
+  X,
   type LucideIcon,
 } from "lucide-react"
 
 import { useAppSettings } from "@/app-settings"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { tokyoParts } from "@/lib/tokyo-time"
 import { ExternalLink } from "@/site/links"
 import { MediaDialog, stepIndex } from "@/site/media-dialog"
 import { usePageMeta } from "@/site/page-meta"
@@ -29,7 +31,6 @@ import { SiteFooter, SiteHeader, SkipLink } from "@/site/site-shell"
 import { branches, milestones } from "./milestones"
 import {
   branchPortraits,
-  fixedMedia,
   historyMedia,
   localized,
   mediaByMilestone,
@@ -48,9 +49,6 @@ import "./history.css"
 
 const FIRST_YEAR = 2010
 const MEDIA_KINDS = ["cover", "artwork", "model", "frame", "goods"]
-// The sticky header plus breathing room: a year counts as "being read" once
-// its heading passes this line.
-const ACTIVE_YEAR_OFFSET = 140
 
 const kindIcons: Record<string, LucideIcon> = {
   start: Mic,
@@ -68,6 +66,23 @@ const kindIcons: Record<string, LucideIcon> = {
   goods: Box,
 }
 
+/**
+ * Frames the head and shoulders in each identity's picture: where the crop
+ * anchors it (CSS object-position), and how far it is enlarged about a point.
+ * The chosen portrait's wider frame may take another enlargement.
+ */
+const portraitCrops: Record<
+  string,
+  | { focus: string; zoom: number; origin: string; chosenZoom?: number }
+  | undefined
+> = {
+  singer: { focus: "50% 4%", zoom: 1.05, origin: "50% 20%" },
+  hanayori: { focus: "50% 56%", zoom: 1.08, origin: "60% 40%" },
+  mahoro: { focus: "0% 30%", zoom: 1.25, origin: "22% 62%", chosenZoom: 1 },
+  mklntic: { focus: "50% 30%", zoom: 1.15, origin: "50% 25%", chosenZoom: 1 },
+  sona: { focus: "50% 1%", zoom: 1.25, origin: "48% 12%" },
+}
+
 interface Milestone {
   id: string
   date: string
@@ -82,19 +97,12 @@ interface Milestone {
   links?: { href: string; label: string }[]
 }
 
-type RailSegment =
-  | { gap: false; year: string; items: Milestone[] }
-  | { gap: true; from: number; to: number }
+type OpenMedia = (media: HistoryMediaItem[], index: number) => void
 
 const allMilestones = milestones as Milestone[]
-
 const branchById = Object.fromEntries(
   branches.map((branch) => [branch.id, branch]),
 )
-
-function currentJapanYear() {
-  return Number(tokyoParts(new Date(), { year: "numeric" })?.year)
-}
 
 function dayLabel(date: string) {
   const [, month, day] = date.split("-")
@@ -129,41 +137,30 @@ function groupByYear(items: Milestone[]) {
   return groups
 }
 
-const allGroups = groupByYear(allMilestones)
+const itemsByYear = Object.fromEntries(
+  groupByYear(allMilestones).map((group) => [group.year, group.items]),
+)
 
-// One stop per year with records; consecutive empty years fold into a gap so
-// years without recorded milestones stay visible without taking space.
-function railSegments(lastYear: number) {
-  const byYear = Object.fromEntries(
-    allGroups.map((group) => [group.year, group.items]),
-  )
-  const segments: RailSegment[] = []
-  for (let year = FIRST_YEAR; year <= lastYear; year += 1) {
-    const items = byYear[String(year)]
-    const last = segments[segments.length - 1]
-    if (items) segments.push({ gap: false, year: String(year), items })
-    else if (last?.gap) last.to = year
-    else segments.push({ gap: true, from: year, to: year })
-  }
-  return segments
-}
-
-function useActiveAnchor(ids: string[]) {
+/** The year whose section last reached where a jump to it stops. */
+function useActiveYear(years: string[]) {
   const [active, setActive] = useState<string | null>(null)
-  const key = ids.join(" ")
+  const key = years.join(" ")
   useEffect(() => {
     const list = key ? key.split(" ") : []
     let frame = 0
     const update = () => {
       frame = 0
+      const padding = parseFloat(
+        getComputedStyle(document.documentElement).scrollPaddingTop,
+      )
       let current: string | null = null
-      for (const id of list) {
-        const element = document.getElementById(id)
-        if (
-          element &&
-          element.getBoundingClientRect().top <= ACTIVE_YEAR_OFFSET
-        )
-          current = id
+      for (const year of list) {
+        const element = document.getElementById(`year-${year}`)
+        if (!element) continue
+        const margin = parseFloat(getComputedStyle(element).scrollMarginTop)
+        // A jump may stop a fraction of a pixel short.
+        if (element.getBoundingClientRect().top > padding + margin + 2) break
+        current = year
       }
       setActive(current)
     }
@@ -182,97 +179,138 @@ function useActiveAnchor(ids: string[]) {
   return active
 }
 
-function YearRail({
+/** The identities as portraits side by side: the page's art and its filter. */
+function IdentityStrip({
+  chosen,
+  onChoose,
+  locale,
+  t,
+}: {
+  chosen: string
+  onChoose: (branch: string) => void
+  locale: Locale
+  t: Translator
+}) {
+  return (
+    <div
+      className="history-identities"
+      role="group"
+      aria-label={t("history.filter")}
+      data-chosen={chosen === "all" ? undefined : ""}
+    >
+      {branches.map((branch) => {
+        const image = historyMedia.find(
+          (item) => item.id === branchPortraits[branch.id],
+        )
+        const crop = portraitCrops[branch.id]
+        const pressed = chosen === branch.id
+        const count = allMilestones.filter(
+          (item) => item.branch === branch.id,
+        ).length
+        return (
+          <button
+            key={branch.id}
+            type="button"
+            className={`history-identity tone-${branch.tone}`}
+            aria-pressed={pressed}
+            onClick={() => onChoose(pressed ? "all" : branch.id)}
+          >
+            <span
+              className="history-identity-art"
+              style={
+                {
+                  "--zoom": (pressed && crop?.chosenZoom) || crop?.zoom,
+                  "--origin": crop?.origin,
+                } as CSSProperties
+              }
+            >
+              {image ? (
+                <HistoryImage
+                  item={image}
+                  locale={locale}
+                  t={t}
+                  decorative
+                  eager
+                  sizes={HISTORY_IMAGE_SIZES.identity}
+                  focus={crop?.focus}
+                />
+              ) : null}
+            </span>
+            <span className="history-identity-copy">
+              <small>{branch.since}</small>
+              <strong>{localized(branch.label, locale)}</strong>
+              <small>{t("history.branchCount", { count })}</small>
+            </span>
+            {pressed ? (
+              <span className="history-identity-clear" aria-hidden="true">
+                <X />
+              </span>
+            ) : null}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Every year since the first, a dot per milestone; a year jumps to it. */
+function YearMap({
   lastYear,
-  branchFilter,
-  activeId,
+  filter,
   t,
 }: {
   lastYear: number
-  branchFilter: string
-  activeId: string | null
+  filter: string
   t: Translator
 }) {
-  const listRef = useRef<HTMLOListElement>(null)
-  const segments = useMemo(() => railSegments(lastYear), [lastYear])
-
-  // Keep the active stop visible when the rail scrolls sideways on phones.
-  useEffect(() => {
-    const list = listRef.current
-    const active = list?.querySelector<HTMLElement>('[aria-current="location"]')
-    if (!list || !active || list.scrollWidth <= list.clientWidth) return
-    list.scrollTo({
-      left: active.offsetLeft - list.clientWidth / 2,
-      behavior: "smooth",
-    })
-  }, [activeId])
-
+  const matches = (item: Milestone) =>
+    filter === "all" || item.branch === filter
+  const years = Array.from({ length: lastYear - FIRST_YEAR + 1 }, (_, index) =>
+    String(FIRST_YEAR + index),
+  )
+  const active = useActiveYear(
+    years.filter((year) => itemsByYear[year]?.some(matches)),
+  )
   return (
-    <nav className="year-rail" aria-label={t("history.jumpYear")}>
-      <ol ref={listRef}>
-        {segments.map((segment) => {
-          if (segment.gap) {
-            const label =
-              segment.from === segment.to
-                ? String(segment.from)
-                : `${segment.from}–${String(segment.to).slice(2)}`
-            return (
-              <li key={`gap-${segment.from}`} className="year-rail-gap">
-                <span title={t("history.yearEmpty", { years: label })}>
-                  {label}
-                </span>
-              </li>
-            )
-          }
-          const matching = segment.items.filter(
-            (item) => branchFilter === "all" || item.branch === branchFilter,
-          ).length
-          const id = `year-${segment.year}`
+    <nav className="year-map" aria-label={t("history.jumpYear")}>
+      <ol>
+        {years.map((year) => {
+          const items = itemsByYear[year] ?? []
+          const matching = items.filter(matches).length
           const content = (
             <>
-              <span className="year-rail-year">{segment.year}</span>
-              <span className="year-rail-dots" aria-hidden="true">
-                {segment.items.map((item) => (
+              <span className="year-map-dots" aria-hidden="true">
+                {items.map((item) => (
                   <i
                     key={item.id}
                     className={`tone-${branchById[item.branch].tone}${
-                      branchFilter === "all" || item.branch === branchFilter
-                        ? ""
-                        : " is-dim"
+                      matches(item) ? "" : " is-dim"
                     }`}
                   />
                 ))}
               </span>
+              <span className="year-map-year">{year.slice(2)}</span>
             </>
           )
           return (
-            <li key={segment.year}>
+            <li key={year}>
               {matching ? (
                 <a
-                  href={`#${id}`}
-                  aria-current={activeId === id ? "location" : undefined}
-                  aria-label={`${segment.year} · ${t("history.branchCount", { count: matching })}`}
+                  href={`#year-${year}`}
+                  title={year}
+                  aria-current={active === year ? "location" : undefined}
+                  aria-label={`${year} · ${t("history.branchCount", { count: matching })}`}
                 >
                   {content}
                 </a>
               ) : (
-                <span className="is-disabled">{content}</span>
+                <span title={t("history.yearEmpty", { years: year })}>
+                  {content}
+                </span>
               )}
             </li>
           )
         })}
-        <li>
-          <a
-            href="#journey-now"
-            className="year-rail-now"
-            aria-current={activeId === "journey-now" ? "location" : undefined}
-          >
-            <span className="year-rail-year">{t("history.now")}</span>
-            <span className="year-rail-dots" aria-hidden="true">
-              <i className="tone-berry is-pulse" />
-            </span>
-          </a>
-        </li>
       </ol>
     </nav>
   )
@@ -280,41 +318,45 @@ function YearRail({
 
 function MilestoneEntry({
   item,
+  showIdentity,
   locale,
   t,
   onOpen,
 }: {
   item: Milestone
+  showIdentity: boolean
   locale: Locale
   t: Translator
-  onOpen: (media: HistoryMediaItem[], index: number) => void
+  onOpen: OpenMedia
 }) {
   const branch = branchById[item.branch]
   const Icon = kindIcons[item.kind] || Sparkles
   const detail = localized(item.detail, locale)
-  const media: HistoryMediaItem[] = mediaByMilestone[item.id] || []
+  const media = mediaByMilestone[item.id] || []
+  const identity = localized(branch.label, locale)
   return (
     <li
-      className={`milestone tone-${branch.tone}${item.highlight ? " is-highlight" : ""}${
-        media.length ? " has-media" : ""
-      }`}
+      className={`milestone tone-${branch.tone}${item.highlight ? " is-highlight" : ""}`}
     >
-      <span className="milestone-marker" aria-hidden="true">
-        <Icon />
+      <p className="milestone-when">
+        <time dateTime={item.date}>{formatMilestoneDate(item, locale, t)}</time>
+        <span>{t(`history.kind.${item.kind}`)}</span>
+      </p>
+      <span className="milestone-mark" aria-hidden="true">
+        {item.highlight ? <Icon /> : null}
       </span>
       <div className="milestone-body">
-        <p className="milestone-meta">
-          <time dateTime={item.date}>
-            {formatMilestoneDate(item, locale, t)}
-          </time>
-          <span className="tag">{localized(branch.label, locale)}</span>
-          <span className="milestone-kind">
-            {t(`history.kind.${item.kind}`)}
-          </span>
-        </p>
-        <h3>{localized(item.title, locale)}</h3>
-        {detail ? <p className="milestone-detail">{detail}</p> : null}
-        <p className="milestone-links">
+        <h3>
+          {localized(item.title, locale)}
+          {/* The singer is who she is unless an entry says otherwise. */}
+          {showIdentity && item.branch !== "singer" ? (
+            <span className={`tag tone-${branch.tone}`}>{identity}</span>
+          ) : (
+            <span className="sr-only"> · {identity}</span>
+          )}
+        </h3>
+        <p className="milestone-detail">
+          {detail ? <span>{detail}</span> : null}
           {item.source ? (
             <ExternalLink className="text-link" href={item.source}>
               {sourceName(item.source, t)}
@@ -340,6 +382,7 @@ function MilestoneEntry({
       {media.length ? (
         <MilestoneMedia
           media={media}
+          highlight={Boolean(item.highlight)}
           locale={locale}
           t={t}
           onOpen={(index) => onOpen(media, index)}
@@ -351,7 +394,7 @@ function MilestoneEntry({
 
 export function HistoryApp() {
   const { locale, t } = useAppSettings()
-  const [branchFilter, setBranchFilter] = useState("all")
+  const [filter, setFilter] = useState("all")
   const [mediaFilter, setMediaFilter] = useState("all")
   const [view, setView] = useState("timeline")
   const [viewer, setViewer] = useState<{
@@ -361,48 +404,43 @@ export function HistoryApp() {
 
   usePageMeta(t("history.metaTitle"), t("history.metaDescription"))
 
-  const lastYear = currentJapanYear()
-  const groups = useMemo(
+  const lastYear = Number(tokyoParts(new Date(), { year: "numeric" })?.year)
+  const shown = useMemo(
     () =>
-      branchFilter === "all"
-        ? allGroups
-        : groupByYear(
-            allMilestones.filter((item) => item.branch === branchFilter),
-          ),
-    [branchFilter],
+      allMilestones.filter(
+        (item) => filter === "all" || item.branch === filter,
+      ),
+    [filter],
   )
-  const activeId = useActiveAnchor(
-    view === "timeline" && groups.length
-      ? [...groups.map((group) => `year-${group.year}`), "journey-now"]
-      : [],
-  )
+  const groups = useMemo(() => groupByYear(shown), [shown])
   const branchMedia = useMemo(
     () =>
       historyMedia
-        .filter(
-          (item) =>
-            branchFilter === "all" || item.branches.includes(branchFilter),
-        )
+        .filter((item) => filter === "all" || item.branches.includes(filter))
         .sort((left, right) =>
           (right.date || "").localeCompare(left.date || ""),
         ),
-    [branchFilter],
+    [filter],
   )
-  const images = useMemo(
-    () =>
-      mediaFilter === "all"
-        ? branchMedia
-        : branchMedia.filter((item) => item.category === mediaFilter),
-    [branchMedia, mediaFilter],
-  )
-  const milestoneCount = groups.reduce(
-    (count, group) => count + group.items.length,
-    0,
-  )
-  const portrait = fixedMedia.find((item) => item.id === branchPortraits.sona)
+  const kindCount = (kind: string) =>
+    branchMedia.filter((item) => item.category === kind).length
+  const images =
+    mediaFilter === "all"
+      ? branchMedia
+      : branchMedia.filter((item) => item.category === mediaFilter)
 
-  const openMedia = useCallback(
-    (items: HistoryMediaItem[], index: number) => setViewer({ items, index }),
+  const chooseIdentity = (next: string) => {
+    setFilter(next)
+    // An image kind the identity has none of would leave the gallery empty.
+    const kept = historyMedia.some(
+      (item) =>
+        item.category === mediaFilter &&
+        (next === "all" || item.branches.includes(next)),
+    )
+    if (!kept) setMediaFilter("all")
+  }
+  const openMedia = useCallback<OpenMedia>(
+    (items, index) => setViewer({ items, index }),
     [],
   )
   const closeMedia = useCallback(() => setViewer(null), [])
@@ -425,154 +463,54 @@ export function HistoryApp() {
       <SiteHeader page="history" />
 
       <main className="site-main">
-        <section className="history-intro" aria-labelledby="history-title">
-          <div className="history-intro-copy">
+        <section className="history-head" aria-labelledby="history-title">
+          <div className="history-title">
             <p className="kicker">
               {t("history.eyebrow")} · {FIRST_YEAR} → {t("history.now")}
             </p>
             <h1 id="history-title">{t("history.title")}</h1>
-            <p className="history-lead">{t("history.lead")}</p>
-            <dl className="history-figures">
-              <div>
-                <dt>{t("history.stat.yearsLabel")}</dt>
-                <dd>
-                  {t("history.stat.years", { count: lastYear - FIRST_YEAR })}
-                </dd>
-              </div>
-              <div>
-                <dt>{t("history.stat.milestones")}</dt>
-                <dd>{milestones.length}</dd>
-              </div>
-              <div>
-                <dt>{t("history.stat.images")}</dt>
-                <dd>{historyMedia.length}</dd>
-              </div>
-            </dl>
-            <p className="history-official">
-              <ExternalLink
-                className="pill-button"
-                href="https://kano-official.amebaownd.com/"
-              >
-                {t("history.sourceName.artistSite")}
-                <ArrowUpRight aria-hidden="true" />
-              </ExternalLink>
-              <ExternalLink
-                className="pill-button"
-                href="https://milpr.com/talents/kano-mahoro"
-              >
-                {t("history.sourceName.agency")}
-                <ArrowUpRight aria-hidden="true" />
-              </ExternalLink>
-            </p>
           </div>
-          {portrait ? (
-            <figure className="history-portrait">
-              <button
-                type="button"
-                className="media-opener"
-                onClick={() => openMedia([portrait], 0)}
-                aria-label={t("history.openImage", {
-                  title: localized(portrait.title, locale),
-                })}
-              >
-                <HistoryImage
-                  item={portrait}
-                  locale={locale}
-                  t={t}
-                  eager
-                  sizes={HISTORY_IMAGE_SIZES.portrait}
-                />
-              </button>
-              <figcaption>
-                <span>
-                  {branchById.sona.since} ·{" "}
-                  {localized(branchById.sona.label, locale)}
-                </span>
-                <ExternalLink className="text-link" href={portrait.sourcePage}>
-                  {t("history.heroImageSource")}
-                  <ArrowUpRight aria-hidden="true" />
-                </ExternalLink>
-              </figcaption>
-            </figure>
-          ) : null}
-        </section>
-
-        <section className="identities">
-          <div
-            className="identity-picker"
-            role="group"
-            aria-label={t("history.filter")}
-          >
-            <button
-              type="button"
-              className="identity-option is-all"
-              aria-pressed={branchFilter === "all"}
-              onClick={() => setBranchFilter("all")}
+          <p className="history-official">
+            <ExternalLink
+              className="pill-button"
+              href="https://kano-official.amebaownd.com/"
             >
-              <span className="identity-swatch" aria-hidden="true">
-                {branches.map((branch) => (
-                  <i key={branch.id} className={`tone-${branch.tone}`} />
-                ))}
-              </span>
-              <span className="identity-copy">
-                <strong>{t("history.allIdentities")}</strong>
-                <small>
-                  {t("history.branchCount", { count: milestones.length })}
-                </small>
-              </span>
-            </button>
-            {branches.map((branch) => {
-              const image = fixedMedia.find(
-                (item) => item.id === branchPortraits[branch.id],
-              )
-              const count = milestones.filter(
-                (item) => item.branch === branch.id,
-              ).length
-              return (
-                <button
-                  key={branch.id}
-                  type="button"
-                  className={`identity-option tone-${branch.tone}`}
-                  aria-pressed={branchFilter === branch.id}
-                  onClick={() =>
-                    setBranchFilter((current) =>
-                      current === branch.id ? "all" : branch.id,
-                    )
-                  }
-                >
-                  <span className="identity-portrait" aria-hidden="true">
-                    {image ? (
-                      <HistoryImage
-                        item={image}
-                        locale={locale}
-                        t={t}
-                        decorative
-                        sizes={HISTORY_IMAGE_SIZES.identity}
-                      />
-                    ) : null}
-                  </span>
-                  <span className="identity-copy">
-                    <strong>{localized(branch.label, locale)}</strong>
-                    <small>
-                      {t("history.branchSince", { year: branch.since })} ·{" "}
-                      {t("history.branchCount", { count })}
-                    </small>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+              {t("history.sourceName.artistSite")}
+              <ArrowUpRight aria-hidden="true" />
+            </ExternalLink>
+            <ExternalLink
+              className="pill-button"
+              href="https://milpr.com/talents/kano-mahoro"
+            >
+              {t("history.sourceName.agency")}
+              <ArrowUpRight aria-hidden="true" />
+            </ExternalLink>
+          </p>
+          <IdentityStrip
+            chosen={filter}
+            onChoose={chooseIdentity}
+            locale={locale}
+            t={t}
+          />
         </section>
 
+        {/* A panel's own id belongs to its tab, so the skip link lands here. */}
         <Tabs
           value={view}
           className="history-views"
+          id="journey"
           onValueChange={(next) => {
             closeMedia()
             setView(next)
           }}
         >
-          <div className="history-views-bar">
+          <p className="sr-only" role="status">
+            {t("history.selectionCount", {
+              milestones: shown.length,
+              images: images.length,
+            })}
+          </p>
+          <div className="history-bar">
             <TabsList
               className="segmented history-tabs"
               aria-label={t("history.view")}
@@ -580,126 +518,86 @@ export function HistoryApp() {
               <TabsTrigger value="timeline">
                 <GalleryVerticalEnd aria-hidden="true" />
                 {t("history.timeline")}
+                <small>{shown.length}</small>
               </TabsTrigger>
               <TabsTrigger value="gallery">
                 <Image aria-hidden="true" />
                 {t("history.gallery")}
+                <small>{branchMedia.length}</small>
               </TabsTrigger>
             </TabsList>
-            <p className="history-count" role="status">
-              {branchFilter === "all" ? null : (
-                <span className={`tag tone-${branchById[branchFilter].tone}`}>
-                  {localized(branchById[branchFilter].label, locale)}
-                </span>
-              )}
-              {t("history.selectionCount", {
-                milestones: milestoneCount,
-                images: view === "gallery" ? images.length : branchMedia.length,
-              })}
-            </p>
-          </div>
-
-          <TabsContent value="timeline" className="timeline-view">
-            <YearRail
-              lastYear={lastYear}
-              branchFilter={branchFilter}
-              activeId={activeId}
-              t={t}
-            />
-            <div className="journey" id="journey">
-              {groups.length ? (
-                <ol className="journey-years">
-                  {groups.map((group) => (
-                    <li
-                      key={group.year}
-                      className="journey-year"
-                      id={`year-${group.year}`}
-                    >
-                      <h2 className="journey-year-label">
-                        <span>{group.year}</span>
-                        <small>
-                          {t("history.branchCount", {
-                            count: group.items.length,
-                          })}
-                        </small>
-                      </h2>
-                      <ol className="milestones">
-                        {group.items.map((item) => (
-                          <MilestoneEntry
-                            key={item.id}
-                            item={item}
-                            locale={locale}
-                            t={t}
-                            onOpen={openMedia}
-                          />
-                        ))}
-                      </ol>
-                    </li>
-                  ))}
-                  <li className="journey-year journey-now" id="journey-now">
-                    <h2 className="journey-year-label">
-                      <span>{t("history.now")}</span>
-                    </h2>
-                    <a className="journey-now-link" href="/">
-                      <span>
-                        <strong>{t("history.nowTitle")}</strong>
-                        <small>{t("history.nowDetail")}</small>
-                      </span>
-                      <ArrowRight aria-hidden="true" />
-                    </a>
-                  </li>
-                </ol>
-              ) : (
-                <p className="history-empty">{t("history.empty")}</p>
-              )}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="gallery" className="gallery-view">
-            <div className="gallery-bar">
+            {view === "timeline" ? (
+              <YearMap lastYear={lastYear} filter={filter} t={t} />
+            ) : (
               <div
-                className="segmented"
+                className="history-kinds"
                 role="group"
                 aria-label={t("history.mediaFilter")}
               >
                 {["all", ...MEDIA_KINDS].map((kind) => {
-                  const count =
-                    kind === "all"
-                      ? branchMedia.length
-                      : branchMedia.filter((item) => item.category === kind)
-                          .length
+                  const count = kind === "all" ? 0 : kindCount(kind)
                   return (
                     <button
                       key={kind}
                       type="button"
                       aria-pressed={mediaFilter === kind}
-                      disabled={!count && mediaFilter !== kind}
+                      disabled={kind !== "all" && !count}
                       onClick={() => setMediaFilter(kind)}
                     >
                       {kind === "all"
                         ? t("common.all")
                         : t(`history.mediaKind.${kind}`)}
-                      <small>{count}</small>
+                      {count ? <small>{count}</small> : null}
                     </button>
                   )
                 })}
               </div>
-            </div>
-            {images.length ? (
-              <div className="gallery">
-                {images.map((image, index) => (
-                  <GalleryTile
-                    key={image.id}
-                    item={image}
-                    locale={locale}
-                    t={t}
-                    onOpen={() => openMedia(images, index)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="history-empty">{t("history.galleryEmpty")}</p>
             )}
+          </div>
+
+          <TabsContent value="timeline" className="history-timeline">
+            <ol className="journey-years" key={filter}>
+              {groups.map((group) => (
+                <li
+                  key={group.year}
+                  className="journey-year"
+                  id={`year-${group.year}`}
+                >
+                  <h2>{group.year}</h2>
+                  <ol className="milestones">
+                    {group.items.map((item) => (
+                      <MilestoneEntry
+                        key={item.id}
+                        item={item}
+                        showIdentity={filter === "all"}
+                        locale={locale}
+                        t={t}
+                        onOpen={openMedia}
+                      />
+                    ))}
+                  </ol>
+                </li>
+              ))}
+              <li className="journey-year journey-now">
+                <h2>{t("history.now")}</h2>
+                <a href="/">
+                  {t("history.nowTitle")}
+                  <ArrowRight aria-hidden="true" />
+                </a>
+              </li>
+            </ol>
+          </TabsContent>
+
+          <TabsContent value="gallery" className="history-gallery">
+            {images.map((image, index) => (
+              <GalleryTile
+                key={image.id}
+                item={image}
+                locale={locale}
+                t={t}
+                onOpen={() => openMedia(images, index)}
+              />
+            ))}
           </TabsContent>
         </Tabs>
       </main>

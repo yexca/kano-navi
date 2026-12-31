@@ -1,4 +1,5 @@
 import type { Locale, Translator } from "@/types"
+import type { CSSProperties } from "react"
 import { useLayoutEffect, useRef, useState } from "react"
 import { ArrowUpRight, ImageOff, Images } from "lucide-react"
 
@@ -15,13 +16,13 @@ import {
 
 export type { HistoryMediaItem }
 
-/** How wide each history thumbnail shows (src/history/history.css). */
+/** How wide each history picture shows (src/history/history.css). */
 export const HISTORY_IMAGE_SIZES = {
-  portrait: "(max-width: 560px) 240px, (max-width: 820px) 360px, 460px",
-  identity: "(max-width: 560px) 36px, 48px",
-  milestone: "(max-width: 560px) 101px, (max-width: 760px) 320px, 240px",
-  gallery:
-    "(max-width: 480px) 100vw, (max-width: 720px) 50vw, (max-width: 960px) 34vw, 300px",
+  identity: "(max-width: 760px) 190px, 420px",
+  lead: "(max-width: 760px) 310px, 306px",
+  leadRest: "57px",
+  thumb: "(max-width: 760px) 68px, 100px",
+  gallery: "(max-width: 760px) 50vw, 240px",
 } as const
 
 /**
@@ -91,49 +92,117 @@ export function HistoryImage({
   )
 }
 
-/** Up to four timeline thumbnails; the rest are a count on the last one. */
+/** A picture that opens the image viewer. */
+function HistoryOpener({
+  item,
+  locale,
+  t,
+  sizes,
+  onOpen,
+  more = 0,
+  className = "",
+  ratio,
+}: {
+  item: HistoryMediaItem
+  locale: Locale
+  t: Translator
+  sizes: string
+  onOpen: () => void
+  /** How many further pictures this one stands for on a phone. */
+  more?: number
+  className?: string
+  /** The width of the frame over its height, where its height is set. */
+  ratio?: number
+}) {
+  return (
+    <button
+      type="button"
+      className={`history-opener media-opener ${className}`}
+      style={ratio ? ({ "--ratio": ratio } as CSSProperties) : undefined}
+      onClick={onOpen}
+      aria-label={t("history.openImage", {
+        title: localized(item.title, locale),
+      })}
+    >
+      <HistoryImage
+        item={item}
+        locale={locale}
+        t={t}
+        decorative
+        sizes={sizes}
+        focus={item.origin === "fixed" ? item.focus : undefined}
+      />
+      {more ? (
+        <span className="history-opener-more" aria-hidden="true">
+          <Images />+{more}
+        </span>
+      ) : null}
+    </button>
+  )
+}
+
+/**
+ * A key milestone leads with one large picture, whole, and keeps the others
+ * as a column of thumbnails. Every other milestone has a row of thumbnails,
+ * of which a phone shows the first with a count of the rest.
+ */
 export function MilestoneMedia({
   media,
+  highlight,
   locale,
   t,
   onOpen,
 }: {
   media: HistoryMediaItem[]
+  highlight: boolean
   locale: Locale
   t: Translator
   onOpen: (index: number) => void
 }) {
-  const shown = media.slice(0, 4)
-  const hidden = media.length - shown.length
+  if (highlight) {
+    const [lead, ...rest] = media
+    return (
+      <div className="milestone-lead">
+        <HistoryOpener
+          item={lead}
+          locale={locale}
+          t={t}
+          sizes={HISTORY_IMAGE_SIZES.lead}
+          onOpen={() => onOpen(0)}
+          className="is-lead"
+          ratio={lead.width / lead.height}
+        />
+        {rest.length ? (
+          <div className="milestone-lead-rest">
+            {rest.map((item, index) => (
+              <HistoryOpener
+                key={item.id}
+                item={item}
+                locale={locale}
+                t={t}
+                sizes={HISTORY_IMAGE_SIZES.leadRest}
+                onOpen={() => onOpen(index + 1)}
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
+    )
+  }
   return (
-    <div className={`milestone-media count-${shown.length}`}>
-      {shown.map((item, index) => (
-        <button
+    <div className="milestone-thumbs">
+      {media.map((item, index) => (
+        <HistoryOpener
           key={item.id}
-          type="button"
-          className="media-opener"
-          onClick={() => onOpen(index)}
-          aria-label={t("history.openImage", {
-            title: localized(item.title, locale),
-          })}
-        >
-          <HistoryImage
-            item={item}
-            locale={locale}
-            t={t}
-            decorative
-            sizes={HISTORY_IMAGE_SIZES.milestone}
-            focus={item.origin === "fixed" ? item.focus : undefined}
-          />
-          {item.frameTime ? (
-            <span className="frame-time">{item.frameTime}</span>
-          ) : null}
-          {index === shown.length - 1 && hidden ? (
-            <span className="milestone-media-more">
-              <Images aria-hidden="true" />+{hidden}
-            </span>
-          ) : null}
-        </button>
+          item={item}
+          locale={locale}
+          t={t}
+          sizes={HISTORY_IMAGE_SIZES.thumb}
+          onOpen={() => onOpen(index)}
+          more={index === 0 ? media.length - 1 : 0}
+          // Neither a tall figure nor a wide frame takes the row over.
+          ratio={Math.min(1.6, Math.max(0.75, item.width / item.height))}
+        />
       ))}
     </div>
   )
@@ -150,39 +219,28 @@ export function GalleryTile({
   t: Translator
   onOpen: () => void
 }) {
+  // A release's covers share its title, so each names its edition.
+  const note =
+    item.origin === "release"
+      ? item.cover.caption
+        ? worksText(item.cover.caption, t)
+        : null
+      : item.credit
   return (
     <figure className="gallery-tile">
-      <button
-        type="button"
-        className="gallery-tile-image media-opener"
-        onClick={onOpen}
-        aria-label={t("history.openImage", {
-          title: localized(item.title, locale),
-        })}
-      >
-        <HistoryImage
-          item={item}
-          locale={locale}
-          t={t}
-          sizes={HISTORY_IMAGE_SIZES.gallery}
-        />
-        {item.frameTime ? (
-          <span className="frame-time">{item.frameTime}</span>
-        ) : null}
-      </button>
+      <HistoryOpener
+        item={item}
+        locale={locale}
+        t={t}
+        sizes={HISTORY_IMAGE_SIZES.gallery}
+        onOpen={onOpen}
+      />
       <figcaption>
-        <span className="gallery-tile-meta">
-          <span>{t(`history.mediaKind.${item.category}`)}</span>
-          <span>{item.date || t("history.dateUnknown")}</span>
-        </span>
         <strong>{localized(item.title, locale)}</strong>
-        {item.origin === "release" ? (
-          item.cover.caption ? (
-            <small>{worksText(item.cover.caption, t)}</small>
-          ) : null
-        ) : item.credit ? (
-          <small>{item.credit}</small>
-        ) : null}
+        {note ? <small>{note}</small> : null}
+        <small className="gallery-tile-date">
+          {item.date || t("history.dateUnknown")}
+        </small>
       </figcaption>
     </figure>
   )

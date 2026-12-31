@@ -3,6 +3,14 @@
 <details>
 <summary><strong>Public pages</strong></summary>
 
+- The Journey page is about half as long on a desktop and starts its timeline
+  on the first screen. Five portraits replace the introduction and the
+  identity cards and filter by identity, and a year map that stays in view
+  replaces the year rail, with a dot for each milestone. Key milestones keep a
+  large picture and the others are short rows. The visual archive fits five
+  columns, with its image types in the same bar as the tabs.
+- MKLNtic's portrait on the Journey page and in `GET /api/journey` is the
+  MKLNtic edition cover of いちごいちえ Celebration.
 - The three languages name the same things the same way. Japanese says ポスト
   for a post in the board's headings too; Chinese says 配信 for a stream, 首映
   for a premiere and 数字版 for a digital release; and bilibili and niconico

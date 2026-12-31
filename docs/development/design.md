@@ -57,7 +57,18 @@ introduce a separate token system for a single page.
   middle, and a kind menu at its end. Latest floats at the bottom only away from
   the newest month, and on phones each day's date is a small label on its
   rule, without sticking.
-- /journey is static, sourced content with local fixed images and original links.
+- /journey is static, sourced content with local fixed images and original
+  links. Its art is its filter: a strip of five portraits, one per identity,
+  each multiplied into the identity's tone and fading into the paper under its
+  name; the chosen one widens while the others turn grey. One bar sticks under
+  the header with the view tabs at its start and, at its end, the year map (a
+  dot per milestone in its identity's tone) or the archive's image types. The
+  timeline runs on a spine in the same tones: a key milestone has a large
+  title, its kind's icon on the spine and one large uncropped picture, and any
+  other is a short row with a dot and small thumbnails. Only identities other
+  than the singer are tagged. On phones the portraits run off the screen's
+  edge, the tabs scroll away and the year map or image types alone stick, and
+  a short row keeps one thumbnail that counts the others.
 - /works is the static discography in an editorial treatment: on top of the
   shared shell it gives the shared tokens a warm ivory and clay reading in
   both themes, sets names and figures in a serif, separates with hairlines

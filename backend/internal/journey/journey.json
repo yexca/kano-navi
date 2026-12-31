@@ -120,33 +120,47 @@
       "since": "2022",
       "label": { "ja": "MKLNtic", "zh-CN": "MKLNtic", "en": "MKLNtic" },
       "portrait": {
-        "origin": "fixed",
-        "id": "01_mahoro_2022_mklntic_outfit",
-        "url": "/media/journey/d837425257dc.png",
-        "width": 419,
-        "height": 546,
-        "mimeType": "image/png",
-        "branches": ["mklntic"],
-        "category": "goods",
+        "origin": "release",
+        "id": "2022-10-07-e77df8/3000f06ef830.jpg",
+        "url": "/media/works/3000f06ef830.jpg",
+        "width": 3000,
+        "height": 3000,
+        "mimeType": "image/jpeg",
+        "branches": ["singer", "mklntic"],
+        "category": "cover",
         "title": {
-          "ja": "MKLNtic · 鹿乃のユニット衣装",
-          "zh-CN": "MKLNtic：鹿乃音乐组合衣装",
-          "en": "MKLNtic · Kano’s unit outfit"
+          "ja": "いちごいちえ Celebration",
+          "zh-CN": "いちごいちえ Celebration",
+          "en": "いちごいちえ Celebration"
         },
-        "date": "2022-08-12",
-        "dateKind": "outfit",
-        "sourceKind": "shop",
-        "note": "outfitMerch",
+        "date": "2022-10-07",
+        "dateKind": "release",
+        "sourceKind": "officialCover",
+        "note": "cancelledRelease",
         "focus": null,
         "credit": null,
         "creator": null,
         "frameTime": null,
-        "sourcePage": "https://booth.pm/ja/items/4079674",
-        "sourceUrl": "https://booth.pximg.net/1c78b1ee-9ce3-4335-a9b2-79709bffa20c/i/4079674/abd06dd3-f888-4515-996e-ba1ae6de820c.png",
+        "sourcePage": "https://kano-official.amebaownd.com/posts/37975702/",
+        "sourceUrl": null,
         "originalStream": null,
-        "releaseId": null,
-        "cancelled": null,
-        "cover": null
+        "releaseId": "2022-10-07-e77df8",
+        "cancelled": true,
+        "cover": {
+          "url": "/media/works/3000f06ef830.jpg",
+          "width": 3000,
+          "height": 3000,
+          "mimeType": "image/jpeg",
+          "caption": {
+            "ja": "MKLNtic 盤",
+            "zh-CN": "MKLNtic 盤",
+            "en": "MKLNtic 盤"
+          },
+          "sourceUrl": "https://kano-official.amebaownd.com/posts/37975702/",
+          "sourceLabel": null,
+          "credit": null,
+          "thirdParty": false
+        }
       }
     },
     {

@@ -28,6 +28,9 @@ how its provenance is recorded, and how the images are packaged.
   A release milestone shows every cover its release lists in
   `src/works/personal.json`, in that order, from `/media/works/<name>`, with
   the Works page's caption, source page, third-party mark and credit.
+  `branchPortraits` names each identity's portrait by image ID, a catalogued
+  image or a release cover; `portraitCrops` in `src/history/history-app.tsx`
+  frames its head and shoulders, so set both together.
 - `data/journey/` holds the packaged original image files. It is ignored
   runtime data, like `data/works/`, and holds no release covers.
 - `src/history/history-i18n.ts` supplies image and provenance translations.
@@ -36,8 +39,8 @@ how its provenance is recorded, and how the images are packaged.
   milestones and images above with the release covers resolved, in every
   language. `npm run journey:export` writes it from these modules, and
   `tests/journey-api.test.ts` fails when it differs from them, so run the
-  export with every change to the milestones, the catalog or a named
-  release's covers.
+  export with every change to the milestones, the catalog, the portraits or a
+  named release's covers.
 
 Release dates, Japan-time post dates, stream dates, depicted outfit reveals,
 and acquisition dates are distinct. Unknown dates remain unknown. Mahoro's
@@ -60,7 +63,8 @@ product record supplies the release date. The 2022 `いちごいちえ Celebrati
 entry records the October 7 MV publication. Its planned split-EP CD release
 was cancelled in the November 7 official notice, so its two covers are marked
 as artwork of a cancelled release, dated as the Works page records it rather
-than by the planned November 30 release, and are also listed under MKLNtic.
+than by the planned November 30 release, and are also listed under MKLNtic, whose
+portrait is the MKLNtic edition's cover.
 
 ## Image Packaging
 
@@ -106,9 +110,9 @@ original-source links.
 
 The page has no data-fetching hook or external embeds. Gallery and timeline
 images are lazy loaded from the Journey and Works image routes; the
-introductory portrait is loaded eagerly. A release cover's details
-link to its release on the Works page (`/works?release=<id>`). Thumbnails, the portrait and the identity
-pictures offer the server's smaller copies through `srcset`, made ahead from
+identity portraits are loaded eagerly. A release cover's details
+link to its release on the Works page (`/works?release=<id>`). Timeline and
+gallery images and the portraits offer the server's smaller copies through `srcset`, made ahead from
 the packaged files by the variants command or a copies run and kept in the
 runtime variant cache ([Resized copies](../architecture/media-cache/resized-copies.md)); the image
 dialog loads the original. Original websites open only when visitors follow

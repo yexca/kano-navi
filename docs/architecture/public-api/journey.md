@@ -61,9 +61,10 @@ that belong to no milestone and appear only in the gallery.
 
 ### Journey Media
 
-A media item is one image of the timeline or gallery. `origin` is `fixed` for
-an image of the Journey catalog and `release` for a cover of the milestone's
-Works release, so a client draws the Journey without `/api/works`. Every
+A media item is one image of the timeline or gallery, or an identity's
+portrait. `origin` is `fixed` for an image of the Journey catalog and
+`release` for a cover of a milestone's Works release, so a client draws the
+Journey without `/api/works`. Every
 item has every field below; a field that does not apply to its origin is
 `null`.
 

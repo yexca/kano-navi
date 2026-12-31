@@ -102,11 +102,12 @@ export const mediaByMilestone = historyMedia.reduce<
   return groups
 }, {})
 
+/** Each identity's portrait: a Journey image or a release cover, by ID. */
 export const branchPortraits: Record<string, string> = {
   singer: "03_2021_official_keyvisual",
   hanayori: "01_2019_artist_intro",
   mahoro: "03_mahoro_2021_model_sheet",
-  mklntic: "01_mahoro_2022_mklntic_outfit",
+  mklntic: "2022-10-07-e77df8/3000f06ef830.jpg",
   sona: "12_sona_2026_official_fullbody",
 }
 

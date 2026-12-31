@@ -3,10 +3,8 @@ import { worksPhraseMessages } from "@/works/works-phrases"
 export const historyMessages = {
   "zh-CN": {
     ...worksPhraseMessages["zh-CN"],
-    "history.allIdentities": "全部身份",
     "history.branchCount": "{count} 个节点",
     "history.yearEmpty": "{years} 没有收录节点",
-    "history.stat.images": "收录图片",
     "history.archiveOnly": "依据官方配信的第三方存档",
     "history.view": "浏览方式",
     "history.timeline": "时间线",
@@ -14,7 +12,6 @@ export const historyMessages = {
     "history.selectionCount": "{milestones} 个节点 · {images} 张图片",
     "history.jumpYear": "跳转到年份",
     "history.mediaFilter": "图片类型",
-    "history.galleryEmpty": "此筛选下暂时没有图片。",
     "history.openImage": "查看图片与出处：{title}",
     "history.imageUnavailable": "本地图片暂不可用",
     "history.dateUnknown": "日期未确认",
@@ -26,7 +23,6 @@ export const historyMessages = {
     "history.sourceImage": "原站图片文件",
     "history.originalStream": "原配信（历史链接）",
     "history.videoAtFrame": "原视频（截帧时刻）",
-    "history.heroImageSource": "官网全身图 · 查看出处",
     "history.imageRights":
       "图片权利属于作者及相关权利人；转载请参照原始页面的署名与使用要求。",
     "history.kind.artwork": "视觉公开",
@@ -92,10 +88,8 @@ export const historyMessages = {
   },
   ja: {
     ...worksPhraseMessages.ja,
-    "history.allIdentities": "すべての名義",
     "history.branchCount": "{count} 件",
     "history.yearEmpty": "{years} の出来事は収録していません",
-    "history.stat.images": "収録画像",
     "history.archiveOnly": "公式配信の第三者アーカイブに基づく",
     "history.view": "表示方法",
     "history.timeline": "タイムライン",
@@ -103,7 +97,6 @@ export const historyMessages = {
     "history.selectionCount": "{milestones} 件の出来事 · {images} 枚の画像",
     "history.jumpYear": "年に移動",
     "history.mediaFilter": "画像の種類",
-    "history.galleryEmpty": "この条件の画像はまだ収録していません。",
     "history.openImage": "画像と出典を見る：{title}",
     "history.imageUnavailable": "ローカル画像を表示できません",
     "history.dateUnknown": "日付未確認",
@@ -115,7 +108,6 @@ export const historyMessages = {
     "history.sourceImage": "出典の画像ファイル",
     "history.originalStream": "元配信（過去のリンク）",
     "history.videoAtFrame": "元の動画（この時刻から）",
-    "history.heroImageSource": "公式全身画像 · 出典を見る",
     "history.imageRights":
       "画像の権利は作者・権利者に帰属します。転載時は元ページの利用・クレジット条件をご確認ください。",
     "history.kind.artwork": "ビジュアル公開",
@@ -184,11 +176,9 @@ export const historyMessages = {
   },
   en: {
     ...worksPhraseMessages.en,
-    "history.allIdentities": "Every identity",
     "history.branchCount": ({ count }: { count: any }) =>
       `${count} ${count === 1 ? "milestone" : "milestones"}`,
     "history.yearEmpty": "No milestones recorded for {years}",
-    "history.stat.images": "Archived images",
     "history.archiveOnly":
       "Based on a third-party archive of the official stream",
     "history.view": "Browse the archive",
@@ -197,7 +187,6 @@ export const historyMessages = {
     "history.selectionCount": "{milestones} milestones · {images} images",
     "history.jumpYear": "Jump to a year",
     "history.mediaFilter": "Image type",
-    "history.galleryEmpty": "No images match this selection.",
     "history.openImage": "View image and source: {title}",
     "history.imageUnavailable": "Local image unavailable",
     "history.dateUnknown": "Date unverified",
@@ -209,7 +198,6 @@ export const historyMessages = {
     "history.sourceImage": "Image on the source website",
     "history.originalStream": "Original stream (historical link)",
     "history.videoAtFrame": "Original video at this moment",
-    "history.heroImageSource": "Official full-body artwork · source",
     "history.imageRights":
       "Images belong to their creators and rights holders. Refer to each source page for reuse and credit requirements.",
     "history.kind.artwork": "Visual release",

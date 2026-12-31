@@ -6,12 +6,21 @@ The Journey page follows Kano's public milestones from her first covers in
 ## Timeline
 
 Every milestone keeps the precision of its source (a year, a month, a day, or
-a range), names the identity she was active under (singer, Hanayori Joshiryo,
-Kano Mahoro, MKLNtic, ミリプロSONA), and links its strongest public source.
-Filter by identity, or jump to a year from the year rail: a side rail on wide
-screens and a strip on phones. On phones the identities sit two to a row
-and a milestone's images are a row of small thumbnails; each opens the
-image in full.
+a range) and links its strongest public source. The key ones stand out with a
+large picture; the others are short rows with small ones. Every picture opens
+in full.
+
+Five portraits at the top are the identities she has been active under:
+singer, Hanayori Joshiryo, Kano Mahoro, MKLNtic and ミリプロSONA. Choose one to
+see only its milestones and images, and choose it again to see everything.
+Each identity has a colour, which marks its milestones, and an entry under any
+identity but the singer also names it.
+
+The year map stays in view while you scroll. It has a dot for each milestone
+in its identity's colour, and a year jumps to its milestones.
+
+On phones the portraits scroll sideways, and a milestone with several small
+pictures shows the first with a count of the rest.
 
 ## Visual Archive
 
