@@ -10,7 +10,7 @@ import { worksText } from "./works-text"
 
 /** How wide each cover shows (src/works/styles/). */
 export const WORKS_COVER_SIZES = {
-  card: "(max-width: 480px) 45vw, (max-width: 900px) 30vw, 200px",
+  card: "(max-width: 560px) 30vw, 165px",
   sheet: "(max-width: 720px) 90vw, 340px",
   edition: "64px",
   row: "44px",

@@ -85,9 +85,10 @@ introduce a separate token system for a single page.
   record at its top right turns over to flip them while one and two sink and rise in
   their new places and the ground and flowers morph between the sides'
   curves, and this device remembers the side. It falls back to
-  the trilogy's sleeves when a cutout is missing. Kano's own releases are one
-  unbroken shelf of covers under a ruled line that names each year over its
-  first release. Each opens
+  the trilogy's sleeves when a cutout is missing. Kano's own releases are a
+  row of covers for each year, the year and its count in a column beside them
+  (on phones on a line over them, three covers across), with a hairline
+  between years. Each opens
   a sheet, one size for every release and edition. Its
   left pane holds the sleeve over a blurred wash of the cover, the label, one
   row of figures, and a card for each edition with that edition's cover and

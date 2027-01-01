@@ -13,8 +13,8 @@
   MKLNtic edition cover of いちごいちえ Celebration.
 - The Works page starts its covers on the first screen: the trilogy, the title
   and the section tabs share a header half as tall, and the notes on the
-  collection close the page. Own releases run on as one shelf with each year
-  named over its first work, in half the length on a desktop. Featured On lists
+  collection close the page. Own releases keep a row for each year, with
+  smaller covers and less space between years. Featured On lists
   one line per work with Kano's tracks on it, and the line opens the source
   link and every track. Featured On and Uploads have a year rail with a bar for
   each year's count (a strip at the top on a phone), and Uploads fit five

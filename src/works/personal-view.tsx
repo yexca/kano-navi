@@ -16,6 +16,7 @@ import {
   discsOf,
   firstEdition,
   fullDate,
+  groupByYear,
   personalReleases,
   uploadLinks,
 } from "./content"
@@ -104,12 +105,7 @@ export function Sleeve({
       >
         {face ? (
           <span className={`works-record-disc${disc ? "" : " is-printed"}`}>
-            <WorksCoverImage
-              cover={face}
-              alt=""
-              t={t}
-              sizes={WORKS_COVER_SIZES.card}
-            />
+            <WorksCoverImage cover={face} alt="" t={t} sizes={sizes} />
           </span>
         ) : (
           <span className="works-record-label">
@@ -155,13 +151,10 @@ export function frontCover(release: PersonalRelease) {
 
 function ReleaseCard({
   release,
-  year,
   t,
   onOpen,
 }: {
   release: PersonalRelease
-  /** The year standing over the first of its releases. */
-  year: string | null
   t: Translator
   onOpen: () => void
 }) {
@@ -173,7 +166,6 @@ function ReleaseCard({
   ].filter(Boolean)
   return (
     <li className="release-card">
-      {year ? <h3 className="release-year">{year}</h3> : null}
       <button type="button" aria-haspopup="dialog" onClick={onOpen}>
         <Sleeve
           cover={frontCover(release)}
@@ -918,7 +910,7 @@ export function ReleaseSheet({
   )
 }
 
-/** One run of covers; a year stands over the first of its releases. */
+/** A row of covers for each year, the year beside it. */
 export function PersonalView({
   t,
   onOpenRelease,
@@ -928,11 +920,13 @@ export function PersonalView({
 }) {
   const [filter, setFilter] = useState<PersonalFilter>("all")
   const [order, setOrder] = useState<Order>("newest")
-  const shown = useMemo(
+  const groups = useMemo(
     () =>
-      byDate(
-        personalReleases.filter((release) => keep(release, filter)),
-        order,
+      groupByYear(
+        byDate(
+          personalReleases.filter((release) => keep(release, filter)),
+          order,
+        ),
       ),
     [filter, order],
   )
@@ -954,21 +948,29 @@ export function PersonalView({
         />
         <OrderToggle order={order} onChange={setOrder} t={t} />
       </div>
-      {shown.length ? (
-        <ul className="release-grid">
-          {shown.map((release, index) => {
-            const year = release.date.slice(0, 4)
-            return (
-              <ReleaseCard
-                key={release.id}
-                release={release}
-                year={shown[index - 1]?.date.startsWith(year) ? null : year}
-                t={t}
-                onOpen={() => onOpenRelease(release.id)}
-              />
-            )
-          })}
-        </ul>
+      {groups.length ? (
+        <ol className="release-years">
+          {groups.map((group) => (
+            <li key={group.year} className="release-year">
+              <h3 className="works-year-label">
+                <span>{group.year}</span>
+                <small>
+                  {t("works.releaseCount", { count: group.items.length })}
+                </small>
+              </h3>
+              <ul className="release-grid">
+                {group.items.map((release) => (
+                  <ReleaseCard
+                    key={release.id}
+                    release={release}
+                    t={t}
+                    onOpen={() => onOpenRelease(release.id)}
+                  />
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
       ) : (
         <p className="works-empty">
           <Disc3 aria-hidden="true" />

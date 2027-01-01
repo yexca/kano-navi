@@ -154,10 +154,13 @@
   content: "";
 }
 
-/* On the shelf the record rises out of the top of its sleeve. */
+/*
+ * On the shelf the record rises out of the top of its sleeve, by less than
+ * the room .release-year and .release-grid leave over a cover.
+ */
 .release-card button:hover .works-record,
 .release-card button:focus-visible .works-record {
-  transform: translateY(-22%);
+  transform: translateY(-18%);
 }
 
 .release-card button:hover .works-cover,

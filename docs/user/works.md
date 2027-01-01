@@ -30,8 +30,8 @@ when the collection is next updated.
 ## Own Releases
 
 Albums, singles and doujin works released under Kano's own name or her
-units' (MKLNtic and Weekend Paradise), shown as one shelf of covers, newest
-first, with each year named over its first work. Filter the shelf by format (albums, singles and EPs, doujin)
+units' (MKLNtic and Weekend Paradise), shown as covers in a row for each year,
+newest first. Filter the shelf by format (albums, singles and EPs, doujin)
 or show only the unit works, and switch to oldest first with the order icon
 at the end of the filters (on a phone, the filters scroll sideways). Each cover is marked
 with its format, with **Digital** when it was released for download or

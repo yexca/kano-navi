@@ -1,54 +1,61 @@
-/* One run of covers under a ruled line that names each year where it starts. */
+.release-years,
 .release-grid {
-  --column-gap: 28px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-  gap: 26px var(--column-gap);
   margin: 0;
   padding: 0;
-  /* The last card's rule reaches a gap further than the grid. */
-  overflow-x: clip;
   list-style: none;
+}
+
+/*
+ * Each year stands beside its covers, in the column the other sections give
+ * their year rail, with a hairline between years. The room over the covers
+ * holds the record that rises out of one.
+ */
+.release-year {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  column-gap: 28px;
+  padding: 32px 0 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.release-year:first-child {
+  padding-top: 16px;
+  border-top: 0;
+}
+
+.release-year .works-year-label {
+  position: sticky;
+  top: 84px;
+  display: grid;
+  align-self: start;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.release-year .works-year-label span {
+  font-size: 32px;
+}
+
+.release-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 32px 20px;
 }
 
 .release-card {
   position: relative;
-  padding-top: 34px;
 }
 
 .release-card:hover {
   z-index: 2;
 }
 
-.release-card::before {
-  position: absolute;
-  top: 12px;
-  right: calc(var(--column-gap) * -1);
-  left: 0;
-  height: 1px;
-  background: var(--rule);
-  content: "";
-}
-
-.release-year {
-  position: absolute;
-  top: 0;
-  left: 0;
-  margin: 0;
-  padding-right: 10px;
-  background: hsl(var(--background));
-  font-family: var(--font-serif);
-  font-size: 22px;
-  font-weight: 400;
-  font-variant-numeric: lining-nums tabular-nums;
-  letter-spacing: -0.01em;
-  line-height: 25px;
-}
-
 .release-card button {
   display: grid;
   width: 100%;
-  gap: 12px;
+  gap: 10px;
   color: inherit;
   text-align: left;
 }
@@ -57,6 +64,13 @@
   display: grid;
   gap: 3px;
   min-width: 0;
+}
+
+/* On a wide screen the date and the longest kind fit one line. */
+.release-copy .works-meta {
+  column-gap: 7px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
 }
 
 .release-copy strong {
@@ -87,14 +101,42 @@
   text-transform: uppercase;
 }
 
+/* The year moves onto a line over its covers. */
+@media (max-width: 720px) {
+  .release-year {
+    display: block;
+    padding: 12px 0 14px;
+  }
+
+  .release-year .works-year-label {
+    position: static;
+    display: flex;
+    gap: 10px;
+    margin-bottom: 30px;
+  }
+
+  .release-year .works-year-label span {
+    font-size: 24px;
+  }
+}
+
 @media (max-width: 560px) {
   .release-grid {
-    --column-gap: 16px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 20px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 12px;
   }
 
   .release-copy strong {
     font-size: 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  .release-year .works-year-label {
+    margin-bottom: 22px;
+  }
+
+  .release-grid {
+    row-gap: 24px;
   }
 }
