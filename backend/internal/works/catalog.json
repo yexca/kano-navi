@@ -3,7 +3,7 @@
   "summary": {
     "personal": 45,
     "participation": 93,
-    "uploads": 318,
+    "uploads": 323,
     "firstYear": 2010,
     "lastYear": 2026
   },
@@ -821,9 +821,9 @@
       },
       "covers": [
         {
-          "url": "/media/works/f00d8b0a1e15.jpg",
-          "width": 600,
-          "height": 600,
+          "url": "/media/works/4f8a8712bd3e.jpg",
+          "width": 1402,
+          "height": 1402,
           "mimeType": "image/jpeg",
           "caption": {
             "ja": "配信ジャケット",
@@ -1610,9 +1610,9 @@
       },
       "covers": [
         {
-          "url": "/media/works/f5c17435e125.jpg",
-          "width": 600,
-          "height": 600,
+          "url": "/media/works/951b86835f64.jpg",
+          "width": 1400,
+          "height": 1400,
           "mimeType": "image/jpeg",
           "caption": {
             "ja": "配信ジャケット",
@@ -1684,9 +1684,9 @@
       },
       "covers": [
         {
-          "url": "/media/works/970ddd78336d.jpg",
-          "width": 600,
-          "height": 600,
+          "url": "/media/works/e0c92b858d9e.jpg",
+          "width": 1400,
+          "height": 1400,
           "mimeType": "image/jpeg",
           "caption": {
             "ja": "配信ジャケット",
@@ -14848,9 +14848,9 @@
       },
       "covers": [
         {
-          "url": "/media/works/235f9acba526.jpg",
-          "width": 600,
-          "height": 600,
+          "url": "/media/works/257da8037b6e.jpg",
+          "width": 3000,
+          "height": 3000,
           "mimeType": "image/jpeg",
           "caption": {
             "ja": "配信ジャケット",
@@ -18033,9 +18033,9 @@
       },
       "covers": [
         {
-          "url": "/media/works/7441cd9525a7.jpg",
-          "width": 600,
-          "height": 600,
+          "url": "/media/works/549155b6b9fb.jpg",
+          "width": 3000,
+          "height": 3000,
           "mimeType": "image/jpeg",
           "caption": {
             "ja": "MKLNtic 配信ジャケット",
@@ -18119,9 +18119,9 @@
           "packaging": null,
           "covers": [
             {
-              "url": "/media/works/7441cd9525a7.jpg",
-              "width": 600,
-              "height": 600,
+              "url": "/media/works/549155b6b9fb.jpg",
+              "width": 3000,
+              "height": 3000,
               "mimeType": "image/jpeg",
               "caption": {
                 "ja": "MKLNtic 配信ジャケット",
@@ -18271,9 +18271,9 @@
       },
       "covers": [
         {
-          "url": "/media/works/48eff2ed390d.jpg",
-          "width": 600,
-          "height": 600,
+          "url": "/media/works/6a53d9e19c07.jpg",
+          "width": 1500,
+          "height": 1500,
           "mimeType": "image/jpeg",
           "caption": {
             "ja": "配信ジャケット",
@@ -18359,9 +18359,9 @@
           "packaging": null,
           "covers": [
             {
-              "url": "/media/works/48eff2ed390d.jpg",
-              "width": 600,
-              "height": 600,
+              "url": "/media/works/6a53d9e19c07.jpg",
+              "width": 1500,
+              "height": 1500,
               "mimeType": "image/jpeg",
               "caption": {
                 "ja": "配信ジャケット",
@@ -18460,9 +18460,9 @@
           "packaging": null,
           "covers": [
             {
-              "url": "/media/works/48eff2ed390d.jpg",
-              "width": 600,
-              "height": 600,
+              "url": "/media/works/6a53d9e19c07.jpg",
+              "width": 1500,
+              "height": 1500,
               "mimeType": "image/jpeg",
               "caption": {
                 "ja": "配信ジャケット",
@@ -19596,13 +19596,13 @@
       "catalog": "MMCD-0001",
       "sourceUrl": "https://thwiki.cc/passion%20-Dancing%20battle%20girls-",
       "cover": {
-        "url": "/media/works/c274c87e7869.jpg",
-        "width": 600,
-        "height": 600,
+        "url": "/media/works/0076d0f77c78.jpg",
+        "width": 900,
+        "height": 900,
         "mimeType": "image/jpeg",
         "caption": null,
-        "sourceUrl": "https://touhoudb.com/Al/2312",
-        "sourceLabel": "TouhouDB",
+        "sourceUrl": "https://thwiki.cc/passion_-Dancing_battle_girls-",
+        "sourceLabel": "THBWiki",
         "credit": null,
         "thirdParty": true
       },
@@ -20369,13 +20369,13 @@
       "catalog": "LLAC-0006",
       "sourceUrl": "https://www.dojin-music.info/cd/13731",
       "cover": {
-        "url": "/media/works/8370fa293d61.png",
-        "width": 400,
-        "height": 393,
-        "mimeType": "image/png",
+        "url": "/media/works/0d5b178088dc.jpg",
+        "width": 1024,
+        "height": 1008,
+        "mimeType": "image/jpeg",
         "caption": null,
-        "sourceUrl": null,
-        "sourceLabel": null,
+        "sourceUrl": "https://booth.pm/ja/items/834253",
+        "sourceLabel": "BOOTH",
         "credit": null,
         "thirdParty": true
       },
@@ -21435,13 +21435,13 @@
       "catalog": "AMRS-0004",
       "sourceUrl": "https://thwiki.cc/Amateras%20Records%20Exclusive%20Disc%20Winter%202011",
       "cover": {
-        "url": "/media/works/0de755ed877f.png",
-        "width": 250,
-        "height": 250,
-        "mimeType": "image/png",
+        "url": "/media/works/cb28448873cd.jpg",
+        "width": 2880,
+        "height": 2888,
+        "mimeType": "image/jpeg",
         "caption": null,
-        "sourceUrl": null,
-        "sourceLabel": null,
+        "sourceUrl": "https://thwiki.cc/Amateras_Records_Exclusive_Disc_Winter_2011",
+        "sourceLabel": "THBWiki",
         "credit": null,
         "thirdParty": true
       },
@@ -23463,13 +23463,13 @@
       "catalog": "",
       "sourceUrl": "https://www.dojin-music.info/cd/18387",
       "cover": {
-        "url": "/media/works/e6b30d8920cc.png",
-        "width": 400,
-        "height": 400,
-        "mimeType": "image/png",
+        "url": "/media/works/05782cdf36a5.jpg",
+        "width": 600,
+        "height": 600,
+        "mimeType": "image/jpeg",
         "caption": null,
-        "sourceUrl": null,
-        "sourceLabel": null,
+        "sourceUrl": "https://bgm.tv/subject/58922",
+        "sourceLabel": "Bangumi",
         "credit": null,
         "thirdParty": true
       },
@@ -24286,13 +24286,13 @@
       "catalog": "PB-0018",
       "sourceUrl": "https://www.dojin-music.info/cd/18376",
       "cover": {
-        "url": "/media/works/5403e32b1148.jpg",
-        "width": 599,
-        "height": 600,
+        "url": "/media/works/7b2374251873.jpg",
+        "width": 889,
+        "height": 890,
         "mimeType": "image/jpeg",
         "caption": null,
-        "sourceUrl": "https://musicbrainz.org/release/513d1c34-5467-44f6-a6de-e680bfebb785",
-        "sourceLabel": "MusicBrainz Cover Art Archive",
+        "sourceUrl": "https://booth.pm/ja/items/2807810",
+        "sourceLabel": "BOOTH",
         "credit": null,
         "thirdParty": true
       },
@@ -24464,9 +24464,9 @@
       "catalog": "",
       "sourceUrl": "https://music.apple.com/jp/album/905158819",
       "cover": {
-        "url": "/media/works/b599721491d3.jpg",
-        "width": 600,
-        "height": 600,
+        "url": "/media/works/0357b924f119.jpg",
+        "width": 1400,
+        "height": 1400,
         "mimeType": "image/jpeg",
         "caption": null,
         "sourceUrl": "https://music.apple.com/jp/album/905158819",
@@ -24699,13 +24699,13 @@
       "catalog": "",
       "sourceUrl": "https://ototoy.jp/_/default/p/45488",
       "cover": {
-        "url": "/media/works/7c80df7cf9d1.png",
-        "width": 250,
-        "height": 250,
-        "mimeType": "image/png",
+        "url": "/media/works/b55a05082421.jpg",
+        "width": 1500,
+        "height": 1500,
+        "mimeType": "image/jpeg",
         "caption": null,
-        "sourceUrl": null,
-        "sourceLabel": null,
+        "sourceUrl": "https://ototoy.jp/_/default/p/45488",
+        "sourceLabel": "OTOTOY",
         "credit": null,
         "thirdParty": true
       },
@@ -25128,13 +25128,13 @@
       "catalog": "LTN-0007",
       "sourceUrl": "https://musicbrainz.org/release/cd54c4a7-c98e-497b-9305-d65c818e506e",
       "cover": {
-        "url": "/media/works/6057e6550934.png",
-        "width": 540,
-        "height": 540,
-        "mimeType": "image/png",
+        "url": "/media/works/ec026329e3c7.jpg",
+        "width": 800,
+        "height": 800,
+        "mimeType": "image/jpeg",
         "caption": null,
-        "sourceUrl": null,
-        "sourceLabel": null,
+        "sourceUrl": "https://musicbrainz.org/release/cd54c4a7-c98e-497b-9305-d65c818e506e",
+        "sourceLabel": "MusicBrainz Cover Art Archive",
         "credit": null,
         "thirdParty": true
       },
@@ -26710,13 +26710,13 @@
       "catalog": "",
       "sourceUrl": "https://www.youtube.com/watch?v=aPeqTnRR_XE",
       "cover": {
-        "url": "/media/works/4343ba5eeeb5.png",
-        "width": 250,
-        "height": 248,
-        "mimeType": "image/png",
+        "url": "/media/works/3b18115ede6d.jpg",
+        "width": 674,
+        "height": 668,
+        "mimeType": "image/jpeg",
         "caption": null,
-        "sourceUrl": null,
-        "sourceLabel": null,
+        "sourceUrl": "https://www.moguravr.com/vtuber-kagura-nana/",
+        "sourceLabel": "MoguraVR",
         "credit": null,
         "thirdParty": true
       },
@@ -30390,13 +30390,13 @@
       "catalog": "QCCD-0002",
       "sourceUrl": "https://www.discogs.com/release/37465923",
       "cover": {
-        "url": "/media/works/870b3299e683.png",
-        "width": 250,
-        "height": 250,
-        "mimeType": "image/png",
+        "url": "/media/works/52de2b9ac851.jpg",
+        "width": 3000,
+        "height": 3000,
+        "mimeType": "image/jpeg",
         "caption": null,
-        "sourceUrl": null,
-        "sourceLabel": null,
+        "sourceUrl": "https://music.apple.com/jp/album/twilight/1888386799",
+        "sourceLabel": "Apple Music",
         "credit": null,
         "thirdParty": true
       },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { markGone } from "../scripts/works-upload-gone.ts"
+import { markGone, splitUploads } from "../scripts/works-upload-gone.ts"
 import { uploadLinks } from "../src/works/content.ts"
 import type { Upload } from "../src/works/types.ts"
 import {
@@ -47,6 +47,22 @@ test("a deleted upload names its gone platforms in order and its niconico archiv
   assert.deepEqual(members.gone, ["youtube"])
 })
 
+test("an upload on any site is listed, deleted or not, and one on none is named", () => {
+  const nowhere = { niconico: null, youtubeMembers: [] }
+  const listed = [
+    upload({ niconico: "sm9", youtubeMembers: [], gone: ["niconico"] }),
+    upload({ ...nowhere, youtube: ["aaaaaaaaaaa"] }),
+    upload({ niconico: null, youtubeMembers: ["aaaaaaaaaaa"] }),
+    upload({ ...nowhere, bilibili: "BV1xx411c7mD" }),
+    upload({ ...nowhere, tmbox: "42" }),
+  ]
+  const closed = upload({ ...nowhere, date: "2013-06-01", song: "club song" })
+  assert.deepEqual(splitUploads([closed, ...listed]), {
+    uploaded: listed,
+    closed: ["2013-06-01 club song"],
+  })
+})
+
 test("a gone list names only known platforms the upload is on, once each", () => {
   for (const gone of ["vimeo", "bilibili", "niconico;niconico"])
     assert.throws(() => markGone(upload(), { gone }))
@@ -63,6 +79,7 @@ test("an archive is a Wayback copy of the upload's own deleted niconico page", (
     "https://web.archive.org/web/20100301000000/http://www.nicovideo.jp/watch/sm90",
     "https://web.archive.org/web/20100301000000/https://www.example.com/watch/sm9",
     "https://web.archive.org/web/20100301000000/http://www.nicovideo.jp/watch/sm9?x=1",
+    "https://web.archive.org/web/20100301000000/http://www.nicovideo.jp:8080/watch/sm9",
   ])
     assert.throws(
       () => markGone(upload(), { gone: "niconico", archive: bad }),
@@ -77,6 +94,12 @@ test("an archive is a Wayback copy of the upload's own deleted niconico page", (
       "https://web.archive.org/web/20100301000000/https://nicovideo.jp/watch/sm9",
   })
   assert.equal(plain.archives?.niconico?.endsWith("/watch/sm9"), true)
+  // Some early captures keep HTTP's port in the address.
+  const ported = upload()
+  const portedArchive =
+    "https://web.archive.org/web/20100301000000/http://www.nicovideo.jp:80/watch/sm9"
+  markGone(ported, { gone: "niconico", archive: portedArchive })
+  assert.deepEqual(ported.archives, { niconico: portedArchive })
 })
 
 test("an upload is deleted when every video is gone in the collection or removed on its site", () => {

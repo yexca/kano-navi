@@ -127,10 +127,10 @@ thumbnail as a web archive kept it. A deleted niconico video that no web
 archive kept a thumbnail of may instead take the image of a re-upload of it
 on Youku or Bilibili, or, for a video of a single illustration, that
 illustration from an image board; that cover is marked as a third-party
-file. The optional `投稿作品/upload_covers.csv` (`video`, `file`,
+file. The optional `uploads/upload_covers.csv` (`video`, `file`,
 `source_page`; the collection also keeps the image's `image_url` and a
 `note`, which are not published) names the video, the file in
-`投稿作品/covers/` and the video's page. Packaging adds the file to the
+`uploads/covers/` and the video's page. Packaging adds the file to the
 covers in `data/works/` and gives the upload a `cover` (a Works image whose
 source is that page). A row whose video is no upload's, whose file lies
 elsewhere or is not a JPEG or PNG, whose page is neither that video's own
@@ -163,7 +163,7 @@ shows as a jewel case with its title instead.
 
 A deleted niconico video's thumbnail can live on as the cover of a
 re-upload on Bilibili, at a larger size. The optional
-`投稿作品/nico_covers.csv` (`niconico`, `cover_url`; the collection also
+`uploads/nico_covers.csv` (`niconico`, `cover_url`; the collection also
 keeps the re-upload's `source` and a `note`, which are not published) names
 that cover file once the collection has checked that it is the same image as
 an archived copy of the niconico thumbnail. Packaging writes it as the
@@ -178,14 +178,15 @@ pairing is listed for the operator
 
 ## Deleted Uploads
 
-The optional `tmbox` column of `投稿作品/works.csv` is the upload's track
+The optional `tmbox` column of `uploads/works.csv` is the upload's track
 number on TmBox. The optional `gone` column lists, separated by
 semicolons, the platforms (`niconico`, `tmbox`, `youtube`, `bilibili`) whose
 video of the upload is deleted; `youtube` covers its members-only videos
 too. The optional `archive` column is the Wayback copy of a deleted
 niconico video's or TmBox track's page,
 `https://web.archive.org/web/<14-digit timestamp>/` followed by that video's
-own `nicovideo.jp/watch/<id>` or `tmbox.net/pl/<number>` page. Packaging
+own `nicovideo.jp/watch/<id>` or `tmbox.net/pl/<number>` page, whose host may
+carry the `:80` some captures keep. Packaging
 writes them as the upload's `tmbox`, `gone` and `archives.niconico` or
 `archives.tmbox`. A track number that is not a number, an unknown platform,
 one named twice or one the upload has no video on, an archive of another
@@ -304,9 +305,9 @@ version. The optional `printed_disc` column of `discography.csv` asks for
 the same with `封面` (any other value stops packaging). Other records are
 drawn.
 
-A figure cut out of a release's cover goes in `抠图/<release title>.png`: a
+A figure cut out of a release's cover goes in `cutouts/<release title>.png`: a
 PNG with an alpha channel, named by the release's exact title. The page
-header shows the cutouts of the acoustic cover trilogy. A file in `抠图/`
+header shows the cutouts of the acoustic cover trilogy. A file in `cutouts/`
 that names no personal release, or that is not a transparent PNG, stops
 packaging.
 
@@ -369,11 +370,11 @@ newest upload stops packaging.
 Packaging reads `discography.csv`, `discography_editions.csv`,
 `discography_store_bonuses.csv`, `discography_tracks.csv`, `manifest.json`,
 the optional `discography_discs.csv`, the optional
-`discography_stores.csv`, the optional `抠图/` directory,
-`参与专辑/participation.csv`,
-`参与专辑/participation_tracks.csv`, `投稿作品/works.csv`, the optional
-`投稿作品/nico_covers.csv` and the optional `投稿作品/upload_covers.csv`
-with its `投稿作品/covers/`. It reads the
+`discography_stores.csv`, the optional `cutouts/` directory,
+`participation/participation.csv`,
+`participation/participation_tracks.csv`, `uploads/works.csv`, the optional
+`uploads/nico_covers.csv` and the optional `uploads/upload_covers.csv`
+with its `uploads/covers/`. It reads the
 whole selection before writing anything: every table must have its columns,
 every date must be a Japan date, every category, kind, role, form, credit
 and upload kind must map to a code, descriptive wording must hold no Chinese
@@ -386,7 +387,10 @@ inside the collection within the size limit. An image in another format
 whose optional `format` column is `Shorts` is a YouTube Short, which the page
 does not list, so packaging leaves it out; any other non-empty `format` stops
 packaging, and the `gone` and `archive` columns follow
-[Deleted Uploads](#deleted-uploads). Covers already in `data/works/` whose size and hash match are
+[Deleted Uploads](#deleted-uploads). An upload row with no niconico, YouTube,
+YouTube members-only, bilibili or TmBox ID, such as a fan-club video, gives a
+reader nothing to open, so packaging leaves it out and names it in its output;
+a deleted upload keeps its ID and stays listed. Covers already in `data/works/` whose size and hash match are
 left alone. Packaging also writes `backend/internal/works/videos.json`; a run
 with another content directory must name its own index file. Packaging performs no network requests and does not change the
 collection.

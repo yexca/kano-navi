@@ -344,6 +344,17 @@
       ]
     },
     {
+      "id": "2011-01-11-cb471f",
+      "date": "2011-01-11",
+      "packaged": "e4f304a48a5b.jpg",
+      "videos": [
+        {
+          "platform": "niconico",
+          "id": "sm13281955"
+        }
+      ]
+    },
+    {
       "id": "2011-01-16-cd0398",
       "date": "2011-01-16",
       "videos": [
@@ -779,6 +790,16 @@
         {
           "platform": "niconico",
           "id": "sm17885617"
+        }
+      ]
+    },
+    {
+      "id": "2012-06-02-53f2b4",
+      "date": "2012-06-02",
+      "videos": [
+        {
+          "platform": "niconico",
+          "id": "sm17990320"
         }
       ]
     },
@@ -1651,9 +1672,13 @@
       ]
     },
     {
-      "id": "2019-08-01-1c7bc9",
+      "id": "2019-08-01-4d1c72",
       "date": "2019-08-01",
       "videos": [
+        {
+          "platform": "youtube",
+          "id": "SWZGRkXINME"
+        },
         {
           "platform": "bilibili",
           "id": "BV1Gt411F7LW"
@@ -1690,9 +1715,13 @@
       ]
     },
     {
-      "id": "2019-09-23-b510df",
+      "id": "2019-09-23-b74a94",
       "date": "2019-09-23",
       "videos": [
+        {
+          "platform": "youtube",
+          "id": "jBYHaRKo-kg"
+        },
         {
           "platform": "bilibili",
           "id": "BV1EJ411M7VG"
@@ -1710,9 +1739,13 @@
       ]
     },
     {
-      "id": "2019-11-05-e7500d",
+      "id": "2019-11-05-23794f",
       "date": "2019-11-05",
       "videos": [
+        {
+          "platform": "youtube",
+          "id": "NWG_lwQgTK8"
+        },
         {
           "platform": "bilibili",
           "id": "BV1nE411B7UN"
@@ -1734,9 +1767,13 @@
       ]
     },
     {
-      "id": "2019-11-14-4afd23",
+      "id": "2019-11-14-9b0936",
       "date": "2019-11-14",
       "videos": [
+        {
+          "platform": "youtube",
+          "id": "WnR-jeatjQ8"
+        },
         {
           "platform": "bilibili",
           "id": "BV1wJ411D7uR"
@@ -1898,9 +1935,13 @@
       ]
     },
     {
-      "id": "2020-05-28-2d6f56",
+      "id": "2020-05-28-3ddc54",
       "date": "2020-05-28",
       "videos": [
+        {
+          "platform": "youtube",
+          "id": "WIfleHqox_A"
+        },
         {
           "platform": "bilibili",
           "id": "BV1EQ4y1P7cb"
@@ -1976,9 +2017,13 @@
       ]
     },
     {
-      "id": "2020-08-07-f45e21",
+      "id": "2020-08-07-e01c22",
       "date": "2020-08-07",
       "videos": [
+        {
+          "platform": "youtube",
+          "id": "vHMV44Uza4g"
+        },
         {
           "platform": "bilibili",
           "id": "BV1UT4y157ns"
@@ -2006,9 +2051,13 @@
       ]
     },
     {
-      "id": "2020-09-01-c3a04c",
+      "id": "2020-09-01-d8a1e9",
       "date": "2020-09-01",
       "videos": [
+        {
+          "platform": "youtube",
+          "id": "o2x1DBRCZJg"
+        },
         {
           "platform": "bilibili",
           "id": "BV12k4y127mJ"
@@ -2384,6 +2433,16 @@
       ]
     },
     {
+      "id": "2021-08-19-b2327c",
+      "date": "2021-08-19",
+      "videos": [
+        {
+          "platform": "youtube",
+          "id": "Wf4c6QPYFyE"
+        }
+      ]
+    },
+    {
       "id": "2021-08-28-a19a4a",
       "date": "2021-08-28",
       "videos": [
@@ -2554,12 +2613,22 @@
       ]
     },
     {
-      "id": "2022-01-29-ecbf47",
+      "id": "2022-01-29-80c858",
       "date": "2022-01-29",
       "videos": [
         {
           "platform": "bilibili",
           "id": "BV1Pq4y1h75p"
+        }
+      ]
+    },
+    {
+      "id": "2022-01-29-f9b496",
+      "date": "2022-01-29",
+      "videos": [
+        {
+          "platform": "bilibili",
+          "id": "BV12r4y1a7gU"
         }
       ]
     },
@@ -2767,9 +2836,13 @@
       ]
     },
     {
-      "id": "2022-09-01-e8c706",
+      "id": "2022-09-01-492dcf",
       "date": "2022-09-01",
       "videos": [
+        {
+          "platform": "youtube",
+          "id": "XjHDmjQzVCg"
+        },
         {
           "platform": "bilibili",
           "id": "BV1aD4y167ju"
@@ -2784,6 +2857,10 @@
         {
           "platform": "niconico",
           "id": "sm41050672"
+        },
+        {
+          "platform": "bilibili",
+          "id": "BV1RG4y1B79D"
         }
       ]
     },
@@ -3513,6 +3590,16 @@
       ]
     },
     {
+      "id": "2025-10-14-6d14fa",
+      "date": "2025-10-14",
+      "videos": [
+        {
+          "platform": "youtube",
+          "id": "RzXwd50xjd8"
+        }
+      ]
+    },
+    {
       "id": "2025-11-22-504c70",
       "date": "2025-11-22",
       "videos": [
@@ -3706,7 +3793,7 @@
     {
       "id": "2026-10-24-9dedef",
       "date": "2026-10-24",
-      "packaged": "030c13522370.jpg",
+      "packaged": "12b1f99a5bbb.jpg",
       "videos": [
         {
           "platform": "youtube",

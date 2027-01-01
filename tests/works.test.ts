@@ -87,15 +87,20 @@ async function collection(t: TestContext) {
   })
   const library = path.join(root, "kano_official")
   await fs.mkdir(path.join(library, "images", "covers"), { recursive: true })
-  await fs.mkdir(path.join(library, "参与专辑", "img"), { recursive: true })
-  await fs.mkdir(path.join(library, "投稿作品"), { recursive: true })
+  await fs.mkdir(path.join(library, "participation", "img"), {
+    recursive: true,
+  })
+  await fs.mkdir(path.join(library, "uploads"), { recursive: true })
   await fs.writeFile(path.join(library, "images", "covers", "a.png"), PNG)
-  await fs.writeFile(path.join(library, "参与专辑", "img", "b.png"), OTHER_PNG)
-  await fs.mkdir(path.join(library, "投稿作品", "thumbnails"), {
+  await fs.writeFile(
+    path.join(library, "participation", "img", "b.png"),
+    OTHER_PNG,
+  )
+  await fs.mkdir(path.join(library, "uploads", "thumbnails"), {
     recursive: true,
   })
   await fs.writeFile(
-    path.join(library, "投稿作品", "thumbnails", "bbbbbbbbbbb.png"),
+    path.join(library, "uploads", "thumbnails", "bbbbbbbbbbb.png"),
     THUMB_PNG,
   )
   await fs.writeFile(
@@ -296,7 +301,7 @@ async function collection(t: TestContext) {
     ]),
   )
   await fs.writeFile(
-    path.join(library, "参与专辑", "participation.csv"),
+    path.join(library, "participation", "participation.csv"),
     csv([
       [
         "date",
@@ -329,7 +334,7 @@ async function collection(t: TestContext) {
     ]),
   )
   await fs.writeFile(
-    path.join(library, "参与专辑", "participation_tracks.csv"),
+    path.join(library, "participation", "participation_tracks.csv"),
     csv([
       ["date", "release", "disc", "no", "track", "credit", "note", "kano"],
       [
@@ -355,7 +360,7 @@ async function collection(t: TestContext) {
     ]),
   )
   await fs.writeFile(
-    path.join(library, "投稿作品", "works.csv"),
+    path.join(library, "uploads", "works.csv"),
     csv([
       [
         "date",
@@ -648,6 +653,7 @@ test("works packaging writes the tables and covers named by their bytes", async 
       media: 2,
       bytes: PNG.length + OTHER_PNG.length,
       skipped: ["images/covers/c.gif"],
+      closed: [],
     },
   )
   const read = async (name: string) =>
@@ -837,7 +843,7 @@ test("works packaging writes the tables and covers named by their bytes", async 
 test("works packaging writes nothing when a cover lies outside the collection", async (t) => {
   const { root, library } = await collection(t)
   await fs.writeFile(path.join(root, "outside.png"), PNG)
-  const table = path.join(library, "参与专辑", "participation.csv")
+  const table = path.join(library, "participation", "participation.csv")
   await fs.writeFile(
     table,
     (await fs.readFile(table, "utf8")).replace(
@@ -1275,7 +1281,7 @@ test("a cutout joins the release it names, and only a transparent PNG does", asy
   const { root, library } = await collection(t)
   const contentDir = path.join(root, "content")
   const mediaDir = path.join(root, "data", "works")
-  const cutouts = path.join(library, "抠图")
+  const cutouts = path.join(library, "cutouts")
   await fs.mkdir(cutouts)
   const figure = Buffer.concat([PNG, Buffer.from("figure")])
   await fs.writeFile(path.join(cutouts, "合成专辑.png"), figure)
@@ -1561,9 +1567,9 @@ test("works packaging refuses a list date before its newest upload", async (t) =
   })
 })
 
-test("works packaging leaves out uploads marked as Shorts", async (t) => {
+test("works packaging leaves out Shorts, and uploads on no site by name", async (t) => {
   const { root, library } = await collection(t)
-  const table = path.join(library, "投稿作品", "works.csv")
+  const table = path.join(library, "uploads", "works.csv")
   const header = [
     "date",
     "song",
@@ -1607,9 +1613,11 @@ test("works packaging leaves out uploads marked as Shorts", async (t) => {
       header,
       upload("Synthetic Song", "aaaaaaaaaaa", ""),
       upload("Synthetic Short", "ddddddddddd", "Shorts"),
+      upload("Fan Club Song", "", ""),
     ]),
   )
-  await packageWorks(library, options)
+  const { closed } = await packageWorks(library, options)
+  assert.deepEqual(closed, ["2013-06-01 Fan Club Song"])
   const uploads = JSON.parse(
     await fs.readFile(path.join(options.contentDir, "uploads.json"), "utf8"),
   ) as Upload[]
@@ -1640,7 +1648,7 @@ test("works packaging accepts calendar dates only", async (t) => {
       /Not a Japan date/u,
     )
   await assert.rejects(fs.readdir(options.contentDir), { code: "ENOENT" })
-  const table = path.join(library, "投稿作品", "works.csv")
+  const table = path.join(library, "uploads", "works.csv")
   const rows = await fs.readFile(table, "utf8")
   const date = /\d{4}-\d{2}-\d{2}/u.exec(rows)![0]
   await fs.writeFile(table, rows.replace(date, `${date.slice(0, 4)}-02-30`))

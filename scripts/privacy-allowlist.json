@@ -486,6 +486,14 @@
       "reason": "Music database page recorded as the source of a /works record or cover (src/works/*.json); the page links to it and never loads it."
     },
     {
+      "host": "bgm.tv",
+      "reason": "Music database page recorded as the source of a /works cover (src/works/*.json); the page links to it and never loads it."
+    },
+    {
+      "host": "www.moguravr.com",
+      "reason": "News article page recorded as the source of a /works cover (src/works/*.json); the page links to it and never loads it."
+    },
+    {
       "host": "dojin-music.info",
       "reason": "Music database page recorded as the source of a /works record or cover (src/works/*.json); the page links to it and never loads it."
     },

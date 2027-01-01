@@ -1,5 +1,10 @@
 # Unreleased
 
+> [!IMPORTANT]
+> Install the 18 new Works cover files in `./data/works/` with the release,
+> from a fresh `npm run works:package` or the `works-media.tar` and
+> `works-uploads.tar` archives; until then 16 releases show no cover.
+
 <details>
 <summary><strong>Public pages</strong></summary>
 
@@ -19,10 +24,21 @@
   link and every track. Featured On and Uploads have a year rail with a bar for
   each year's count (a strip at the top on a phone), and Uploads fit five
   columns on a desktop.
-- Works lists 318 uploads, checked through 2027-01-01: Kano's covers of
+- Works lists 323 uploads, checked through 2027-01-01: Kano's covers of
   初めての恋が終わる時 by ryo(supercell) and EGOIST's
   Departures～あなたにおくるアイの歌～ join it, each with its YouTube and
-  Bilibili video.
+  Bilibili video, as do 宝物はひとつだけあればいい（Special Ver.） and
+  数え切れないくらいの from the game メメントモリ, and the deleted niconico
+  covers うたうたいのうた (2011) and 如月アテンション (2012). The Japanese and
+  Chinese versions of 海怪红色预警 are listed apart.
+- Eight uploads from 2019 to 2022 that listed only a Bilibili video also name
+  their YouTube version, marked as deleted, and 蛮殻ミックスモダン links to its
+  Bilibili video. FlowerPop Girl is listed as an original, ほらほら credits
+  スタッフロールP and どりーみんチュチュ credits emon(Tes.).
+- Sixteen releases on Works show a larger cover, up to 3000 pixels wide: six
+  of Kano's own, such as I am who I am and はっぴーらいふ, and ten on Featured
+  On, seven of which now link to the page their cover came from. The upload 奏
+  has a larger cover too.
 - The Posts page opens faster the first time: its posts are requested as the
   page starts to load instead of after its code has arrived, they come 15 at a
   time instead of 30, the server has them ready soon after each update, and a
@@ -116,5 +132,9 @@
   does a `fetch` call.
 - A shard of the Go race suite fails when `go test` lists no tests, where it
   used to pass without running any.
+- `npm run works:package` reads the collection's `uploads/`, `participation/`
+  and `cutouts/` folders in place of their Chinese names, accepts a Wayback
+  address that keeps the page's `:80`, and leaves out and names an upload that
+  is on no site, such as a fan-club video.
 
 </details>

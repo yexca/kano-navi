@@ -1,5 +1,5 @@
 // Deleted uploads: the platforms whose video the collection found deleted,
-// read from the optional gone column of 投稿作品/works.csv, and from its
+// read from the optional gone column of uploads/works.csv, and from its
 // archive column the Wayback copy of a deleted niconico watch page or TmBox
 // track page.
 import type { Upload, UploadPlatform } from "../src/works/types.ts"
@@ -15,12 +15,31 @@ const hasVideo: Record<UploadPlatform, (upload: Upload) => boolean> = {
   bilibili: (upload) => Boolean(upload.bilibili),
 }
 
-/** Wayback captures of the pages an archive may copy, by 14-digit timestamp. */
+/**
+ * The uploads the page lists, and the date and song of each one left out: an
+ * upload with no video or track on any site, deleted or not, such as a
+ * fan-club video, gives a reader nothing to open.
+ */
+export function splitUploads(items: Upload[]) {
+  const listed = (upload: Upload) =>
+    platforms.some((platform) => hasVideo[platform](upload))
+  return {
+    uploaded: items.filter(listed),
+    closed: items
+      .filter((upload) => !listed(upload))
+      .map((upload) => `${upload.date} ${upload.song}`),
+  }
+}
+
+/**
+ * Wayback captures of the pages an archive may copy, by 14-digit timestamp.
+ * The Wayback Machine writes some early captures with HTTP's own port, `:80`.
+ */
 const archivedPages = {
   niconico:
-    /^https:\/\/web\.archive\.org\/web\/[0-9]{14}\/https?:\/\/(?:www\.)?nicovideo\.jp\/watch\/([a-z]{2}[0-9]+)$/u,
+    /^https:\/\/web\.archive\.org\/web\/[0-9]{14}\/https?:\/\/(?:www\.)?nicovideo\.jp(?::80)?\/watch\/([a-z]{2}[0-9]+)$/u,
   tmbox:
-    /^https:\/\/web\.archive\.org\/web\/[0-9]{14}\/https?:\/\/(?:www\.)?tmbox\.net\/pl\/([0-9]+)$/u,
+    /^https:\/\/web\.archive\.org\/web\/[0-9]{14}\/https?:\/\/(?:www\.)?tmbox\.net(?::80)?\/pl\/([0-9]+)$/u,
 } as const
 
 /**

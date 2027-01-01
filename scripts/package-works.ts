@@ -27,7 +27,7 @@ import type {
 } from "../src/works/types.ts"
 import { isChineseWording, releaseText, trackText } from "./works-phrases.ts"
 import { attachUploadCovers } from "./works-upload-covers.ts"
-import { markGone } from "./works-upload-gone.ts"
+import { markGone, splitUploads } from "./works-upload-gone.ts"
 import {
   nicoCoversOf,
   uploadVideoRefs,
@@ -909,7 +909,7 @@ async function participationWorks(
   root: string,
   covers: Map<string, CoverFile>,
 ) {
-  const rows = parseCsv(await readText(root, "参与专辑/participation.csv"))
+  const rows = parseCsv(await readText(root, "participation/participation.csv"))
   requireColumns(rows, [
     "date",
     "title",
@@ -924,7 +924,7 @@ async function participationWorks(
     "cover_source",
   ])
   const trackRows = parseCsv(
-    await readText(root, "参与专辑/participation_tracks.csv"),
+    await readText(root, "participation/participation_tracks.csv"),
   )
   requireColumns(trackRows, [
     "date",
@@ -942,7 +942,7 @@ async function participationWorks(
     let cover: WorksCover | null = null
     if (row.cover_file) {
       const shown = await coverOf(
-        path.join(root, "参与专辑"),
+        path.join(root, "participation"),
         row.cover_file,
         covers,
       )
@@ -1005,7 +1005,7 @@ function checkId(value: string, pattern: RegExp) {
 }
 
 /** Figures cut out of a release's cover, named by the release title. */
-const CUTOUT_DIR = "抠图"
+const CUTOUT_DIR = "cutouts"
 
 /** PNG colour types with an alpha channel: grey and truecolour. */
 const alphaColourTypes = new Set([4, 6])
@@ -1062,7 +1062,7 @@ async function optionalRows(root: string, relative: string, columns: string[]) {
 }
 
 async function uploads(root: string) {
-  const rows = parseCsv(await readText(root, "投稿作品/works.csv"))
+  const rows = parseCsv(await readText(root, "uploads/works.csv"))
   requireColumns(rows, [
     "date",
     "song",
@@ -1249,16 +1249,16 @@ export async function packageWorks(
   const images = collectionImages(root, covers, manifest)
   const personal = await personalWorks(root, images)
   const participation = await participationWorks(root, covers)
-  const uploaded = await uploads(root)
+  const { uploaded, closed } = splitUploads(await uploads(root))
   const nicoCover = nicoCoversOf(
-    await optionalRows(root, "投稿作品/nico_covers.csv", [
+    await optionalRows(root, "uploads/nico_covers.csv", [
       "niconico",
       "cover_url",
     ]),
     uploaded,
   )
   await attachUploadCovers(
-    await optionalRows(root, "投稿作品/upload_covers.csv", [
+    await optionalRows(root, "uploads/upload_covers.csv", [
       "video",
       "file",
       "source_page",
@@ -1325,6 +1325,7 @@ export async function packageWorks(
     media: catalog.length,
     bytes: catalog.reduce((sum, media) => sum + media.byteSize, 0),
     skipped: images.skipped,
+    closed,
   }
 }
 
@@ -1348,6 +1349,8 @@ if (
       )
       for (const file of result.skipped)
         console.warn(`Left out an image that is not a JPEG or PNG: ${file}`)
+      for (const upload of result.closed)
+        console.warn(`Left out an upload with nothing to open: ${upload}`)
     } catch (error) {
       console.error(
         error instanceof Error && "code" in error && error.code

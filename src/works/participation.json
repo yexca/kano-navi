@@ -441,11 +441,11 @@
     "catalog": "MMCD-0001",
     "source": "https://thwiki.cc/passion%20-Dancing%20battle%20girls-",
     "cover": {
-      "media": "c274c87e7869.jpg",
-      "width": 600,
-      "height": 600,
-      "source": "https://touhoudb.com/Al/2312",
-      "sourceLabel": "TouhouDB",
+      "media": "0076d0f77c78.jpg",
+      "width": 900,
+      "height": 900,
+      "source": "https://thwiki.cc/passion_-Dancing_battle_girls-",
+      "sourceLabel": "THBWiki",
       "thirdParty": true
     },
     "tracks": [
@@ -1197,9 +1197,11 @@
     "catalog": "LLAC-0006",
     "source": "https://www.dojin-music.info/cd/13731",
     "cover": {
-      "media": "8370fa293d61.png",
-      "width": 400,
-      "height": 393,
+      "media": "0d5b178088dc.jpg",
+      "width": 1024,
+      "height": 1008,
+      "source": "https://booth.pm/ja/items/834253",
+      "sourceLabel": "BOOTH",
       "thirdParty": true
     },
     "tracks": [
@@ -2225,9 +2227,11 @@
     "catalog": "AMRS-0004",
     "source": "https://thwiki.cc/Amateras%20Records%20Exclusive%20Disc%20Winter%202011",
     "cover": {
-      "media": "0de755ed877f.png",
-      "width": 250,
-      "height": 250,
+      "media": "cb28448873cd.jpg",
+      "width": 2880,
+      "height": 2888,
+      "source": "https://thwiki.cc/Amateras_Records_Exclusive_Disc_Winter_2011",
+      "sourceLabel": "THBWiki",
       "thirdParty": true
     },
     "tracks": [
@@ -4177,9 +4181,11 @@
     "catalog": "",
     "source": "https://www.dojin-music.info/cd/18387",
     "cover": {
-      "media": "e6b30d8920cc.png",
-      "width": 400,
-      "height": 400,
+      "media": "05782cdf36a5.jpg",
+      "width": 600,
+      "height": 600,
+      "source": "https://bgm.tv/subject/58922",
+      "sourceLabel": "Bangumi",
       "thirdParty": true
     },
     "tracks": [
@@ -4971,11 +4977,11 @@
     "catalog": "PB-0018",
     "source": "https://www.dojin-music.info/cd/18376",
     "cover": {
-      "media": "5403e32b1148.jpg",
-      "width": 599,
-      "height": 600,
-      "source": "https://musicbrainz.org/release/513d1c34-5467-44f6-a6de-e680bfebb785",
-      "sourceLabel": "MusicBrainz Cover Art Archive",
+      "media": "7b2374251873.jpg",
+      "width": 889,
+      "height": 890,
+      "source": "https://booth.pm/ja/items/2807810",
+      "sourceLabel": "BOOTH",
       "thirdParty": true
     },
     "tracks": [
@@ -5141,9 +5147,9 @@
     "catalog": "",
     "source": "https://music.apple.com/jp/album/905158819",
     "cover": {
-      "media": "b599721491d3.jpg",
-      "width": 600,
-      "height": 600,
+      "media": "0357b924f119.jpg",
+      "width": 1400,
+      "height": 1400,
       "source": "https://music.apple.com/jp/album/905158819",
       "sourceLabel": "Apple Music",
       "thirdParty": true
@@ -5367,9 +5373,11 @@
     "catalog": "",
     "source": "https://ototoy.jp/_/default/p/45488",
     "cover": {
-      "media": "7c80df7cf9d1.png",
-      "width": 250,
-      "height": 250,
+      "media": "b55a05082421.jpg",
+      "width": 1500,
+      "height": 1500,
+      "source": "https://ototoy.jp/_/default/p/45488",
+      "sourceLabel": "OTOTOY",
       "thirdParty": true
     },
     "tracks": [
@@ -5779,9 +5787,11 @@
     "catalog": "LTN-0007",
     "source": "https://musicbrainz.org/release/cd54c4a7-c98e-497b-9305-d65c818e506e",
     "cover": {
-      "media": "6057e6550934.png",
-      "width": 540,
-      "height": 540,
+      "media": "ec026329e3c7.jpg",
+      "width": 800,
+      "height": 800,
+      "source": "https://musicbrainz.org/release/cd54c4a7-c98e-497b-9305-d65c818e506e",
+      "sourceLabel": "MusicBrainz Cover Art Archive",
       "thirdParty": true
     },
     "tracks": [
@@ -7313,9 +7323,11 @@
     "catalog": "",
     "source": "https://www.youtube.com/watch?v=aPeqTnRR_XE",
     "cover": {
-      "media": "4343ba5eeeb5.png",
-      "width": 250,
-      "height": 248,
+      "media": "3b18115ede6d.jpg",
+      "width": 674,
+      "height": 668,
+      "source": "https://www.moguravr.com/vtuber-kagura-nana/",
+      "sourceLabel": "MoguraVR",
       "thirdParty": true
     },
     "tracks": [
@@ -10943,9 +10955,11 @@
     "catalog": "QCCD-0002",
     "source": "https://www.discogs.com/release/37465923",
     "cover": {
-      "media": "870b3299e683.png",
-      "width": 250,
-      "height": 250,
+      "media": "52de2b9ac851.jpg",
+      "width": 3000,
+      "height": 3000,
+      "source": "https://music.apple.com/jp/album/twilight/1888386799",
+      "sourceLabel": "Apple Music",
       "thirdParty": true
     },
     "tracks": [

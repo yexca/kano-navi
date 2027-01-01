@@ -203,7 +203,7 @@
       "id": "2010-05-23-ff2ba3",
       "date": "2010-05-23",
       "song": "ほらほら",
-      "originalArtist": "",
+      "originalArtist": "スタッフロールP",
       "kind": "cover",
       "with": "",
       "niconico": "sm10822034",
@@ -805,6 +805,38 @@
       "cover": null,
       "gone": [],
       "archives": { "niconico": null, "tmbox": null }
+    },
+    {
+      "id": "2011-01-11-cb471f",
+      "date": "2011-01-11",
+      "song": "うたうたいのうた",
+      "originalArtist": "ナノウ",
+      "kind": "cover",
+      "with": "",
+      "niconico": "sm13281955",
+      "youtube": [],
+      "youtubeMembers": [],
+      "bilibili": null,
+      "bilibiliTitle": "",
+      "tmbox": null,
+      "albums": [],
+      "tracks": [],
+      "cover": {
+        "url": "/media/works/e4f304a48a5b.jpg",
+        "width": 130,
+        "height": 100,
+        "mimeType": "image/jpeg",
+        "caption": null,
+        "sourceUrl": "https://www.nicovideo.jp/watch/sm13281955",
+        "sourceLabel": null,
+        "credit": null,
+        "thirdParty": false
+      },
+      "gone": ["niconico"],
+      "archives": {
+        "niconico": "https://web.archive.org/web/20110120214224/http://www.nicovideo.jp:80/watch/sm13281955",
+        "tmbox": null
+      }
     },
     {
       "id": "2011-01-16-cd0398",
@@ -1687,6 +1719,28 @@
       "cover": null,
       "gone": [],
       "archives": { "niconico": null, "tmbox": null }
+    },
+    {
+      "id": "2012-06-02-53f2b4",
+      "date": "2012-06-02",
+      "song": "如月アテンション",
+      "originalArtist": "じん",
+      "kind": "cover",
+      "with": "",
+      "niconico": "sm17990320",
+      "youtube": [],
+      "youtubeMembers": [],
+      "bilibili": null,
+      "bilibiliTitle": "",
+      "tmbox": null,
+      "albums": ["おさむらいさんせれくしょんVol.3～唄ひて弾きて～（2012）"],
+      "tracks": [],
+      "cover": null,
+      "gone": ["niconico"],
+      "archives": {
+        "niconico": "https://web.archive.org/web/20120607025044/https://www.nicovideo.jp/watch/sm17990320",
+        "tmbox": null
+      }
     },
     {
       "id": "2012-06-16-7b3156",
@@ -3150,14 +3204,14 @@
       "archives": { "niconico": null, "tmbox": null }
     },
     {
-      "id": "2019-08-01-1c7bc9",
+      "id": "2019-08-01-4d1c72",
       "date": "2019-08-01",
       "song": "自我介绍歌",
       "originalArtist": "",
       "kind": "original",
       "with": "",
       "niconico": null,
-      "youtube": [],
+      "youtube": ["SWZGRkXINME"],
       "youtubeMembers": [],
       "bilibili": "BV1Gt411F7LW",
       "bilibiliTitle": "[鹿乃]《 自我介绍歌 》",
@@ -3165,7 +3219,7 @@
       "albums": [],
       "tracks": [],
       "cover": null,
-      "gone": [],
+      "gone": ["youtube"],
       "archives": { "niconico": null, "tmbox": null }
     },
     {
@@ -3217,14 +3271,14 @@
       "archives": { "niconico": null, "tmbox": null }
     },
     {
-      "id": "2019-09-23-b510df",
+      "id": "2019-09-23-b74a94",
       "date": "2019-09-23",
       "song": "说好不哭",
       "originalArtist": "",
       "kind": "cover",
       "with": "",
       "niconico": null,
-      "youtube": [],
+      "youtube": ["jBYHaRKo-kg"],
       "youtubeMembers": [],
       "bilibili": "BV1EJ411M7VG",
       "bilibiliTitle": "[鹿乃]《 说好不哭 》",
@@ -3232,7 +3286,7 @@
       "albums": [],
       "tracks": [],
       "cover": null,
-      "gone": [],
+      "gone": ["youtube"],
       "archives": { "niconico": null, "tmbox": null }
     },
     {
@@ -3255,14 +3309,14 @@
       "archives": { "niconico": null, "tmbox": null }
     },
     {
-      "id": "2019-11-05-e7500d",
+      "id": "2019-11-05-23794f",
       "date": "2019-11-05",
       "song": "被生命所厌恶",
       "originalArtist": "",
       "kind": "cover",
       "with": "",
       "niconico": null,
-      "youtube": [],
+      "youtube": ["NWG_lwQgTK8"],
       "youtubeMembers": [],
       "bilibili": "BV1nE411B7UN",
       "bilibiliTitle": "[鹿乃]《 被生命所厌恶 》",
@@ -3270,7 +3324,7 @@
       "albums": [],
       "tracks": [],
       "cover": null,
-      "gone": [],
+      "gone": ["youtube"],
       "archives": { "niconico": null, "tmbox": null }
     },
     {
@@ -3293,14 +3347,14 @@
       "archives": { "niconico": null, "tmbox": null }
     },
     {
-      "id": "2019-11-14-4afd23",
+      "id": "2019-11-14-9b0936",
       "date": "2019-11-14",
       "song": "FlowerPop Girl",
       "originalArtist": "",
-      "kind": "cover",
+      "kind": "original",
       "with": "花寄女子寮（小东人鱼、花丸晴琉、野野宫ののの）",
       "niconico": null,
-      "youtube": [],
+      "youtube": ["WnR-jeatjQ8"],
       "youtubeMembers": [],
       "bilibili": "BV1wJ411D7uR",
       "bilibiliTitle": "[鹿乃＆小东人鱼＆花丸晴琉＆野野宫ののの]《 FlowerPop Girl 》",
@@ -3308,7 +3362,7 @@
       "albums": [],
       "tracks": [],
       "cover": null,
-      "gone": [],
+      "gone": ["youtube"],
       "archives": { "niconico": null, "tmbox": null }
     },
     {
@@ -3559,14 +3613,14 @@
       "archives": { "niconico": null, "tmbox": null }
     },
     {
-      "id": "2020-05-28-2d6f56",
+      "id": "2020-05-28-3ddc54",
       "date": "2020-05-28",
       "song": "言って。",
       "originalArtist": "ヨルシカ",
       "kind": "cover",
       "with": "",
       "niconico": null,
-      "youtube": [],
+      "youtube": ["WIfleHqox_A"],
       "youtubeMembers": [],
       "bilibili": "BV1EQ4y1P7cb",
       "bilibiliTitle": "[鹿乃]《 言って。说吧。 》",
@@ -3574,7 +3628,7 @@
       "albums": [],
       "tracks": [],
       "cover": null,
-      "gone": [],
+      "gone": ["youtube"],
       "archives": { "niconico": null, "tmbox": null }
     },
     {
@@ -3716,14 +3770,14 @@
       "archives": { "niconico": null, "tmbox": null }
     },
     {
-      "id": "2020-08-07-f45e21",
+      "id": "2020-08-07-e01c22",
       "date": "2020-08-07",
       "song": "ここから、ここから",
       "originalArtist": "",
       "kind": "cover",
       "with": "",
       "niconico": null,
-      "youtube": [],
+      "youtube": ["vHMV44Uza4g"],
       "youtubeMembers": [],
       "bilibili": "BV1UT4y157ns",
       "bilibiliTitle": "[鹿乃]《 ここから、ここから 》",
@@ -3731,7 +3785,7 @@
       "albums": [],
       "tracks": [],
       "cover": null,
-      "gone": [],
+      "gone": ["youtube"],
       "archives": { "niconico": null, "tmbox": null }
     },
     {
@@ -3773,14 +3827,14 @@
       "archives": { "niconico": null, "tmbox": null }
     },
     {
-      "id": "2020-09-01-c3a04c",
+      "id": "2020-09-01-d8a1e9",
       "date": "2020-09-01",
       "song": "ただ君に晴れ",
       "originalArtist": "ヨルシカ",
       "kind": "cover",
       "with": "",
       "niconico": null,
-      "youtube": [],
+      "youtube": ["o2x1DBRCZJg"],
       "youtubeMembers": [],
       "bilibili": "BV12k4y127mJ",
       "bilibiliTitle": "[鹿乃]《 只给予你的晴天 》",
@@ -3788,7 +3842,7 @@
       "albums": [],
       "tracks": [],
       "cover": null,
-      "gone": [],
+      "gone": ["youtube"],
       "archives": { "niconico": null, "tmbox": null }
     },
     {
@@ -3947,7 +4001,7 @@
       "id": "2020-12-11-db5912",
       "date": "2020-12-11",
       "song": "どりーみんチュチュ",
-      "originalArtist": "エメラルドP",
+      "originalArtist": "emon(Tes.)",
       "kind": "cover",
       "with": "",
       "niconico": null,
@@ -4365,6 +4419,25 @@
       "archives": { "niconico": null, "tmbox": null }
     },
     {
+      "id": "2021-08-19-b2327c",
+      "date": "2021-08-19",
+      "song": "宝物はひとつだけあればいい（Special Ver.）",
+      "originalArtist": "",
+      "kind": "game",
+      "with": "",
+      "niconico": null,
+      "youtube": ["Wf4c6QPYFyE"],
+      "youtubeMembers": [],
+      "bilibili": null,
+      "bilibiliTitle": "",
+      "tmbox": null,
+      "albums": ["メメントモリ Lament Collection Vol.1（2023）"],
+      "tracks": [],
+      "cover": null,
+      "gone": [],
+      "archives": { "niconico": null, "tmbox": null }
+    },
+    {
       "id": "2021-08-28-a19a4a",
       "date": "2021-08-28",
       "song": "水星記",
@@ -4650,10 +4723,10 @@
       "archives": { "niconico": null, "tmbox": null }
     },
     {
-      "id": "2022-01-29-ecbf47",
+      "id": "2022-01-29-80c858",
       "date": "2022-01-29",
-      "song": "海怪红色预警（中文版 / 日语版）",
-      "originalArtist": "",
+      "song": "海怪红色预警（日语版）",
+      "originalArtist": "YuH_ChiliChill",
       "kind": "cover",
       "with": "",
       "niconico": null,
@@ -4661,6 +4734,25 @@
       "youtubeMembers": [],
       "bilibili": "BV1Pq4y1h75p",
       "bilibiliTitle": "[鹿乃]《 海怪红色预警-日语版 》",
+      "tmbox": null,
+      "albums": [],
+      "tracks": [],
+      "cover": null,
+      "gone": [],
+      "archives": { "niconico": null, "tmbox": null }
+    },
+    {
+      "id": "2022-01-29-f9b496",
+      "date": "2022-01-29",
+      "song": "海怪红色预警（中文版）",
+      "originalArtist": "YuH_ChiliChill",
+      "kind": "game",
+      "with": "",
+      "niconico": null,
+      "youtube": [],
+      "youtubeMembers": [],
+      "bilibili": "BV12r4y1a7gU",
+      "bilibiliTitle": "【崩坏3新春会】海怪红色预警【中文版】",
       "tmbox": null,
       "albums": [],
       "tracks": [],
@@ -5032,14 +5124,14 @@
       "archives": { "niconico": null, "tmbox": null }
     },
     {
-      "id": "2022-09-01-e8c706",
+      "id": "2022-09-01-492dcf",
       "date": "2022-09-01",
       "song": "一个想成为开朗JK的孤僻JK",
       "originalArtist": "",
       "kind": "cover",
       "with": "",
       "niconico": null,
-      "youtube": [],
+      "youtube": ["XjHDmjQzVCg"],
       "youtubeMembers": [],
       "bilibili": "BV1aD4y167ju",
       "bilibiliTitle": "[鹿乃]《 一个想成为开朗JK的孤僻JK 》",
@@ -5047,7 +5139,7 @@
       "albums": [],
       "tracks": [],
       "cover": null,
-      "gone": [],
+      "gone": ["youtube"],
       "archives": { "niconico": null, "tmbox": null }
     },
     {
@@ -5060,8 +5152,8 @@
       "niconico": "sm41050672",
       "youtube": [],
       "youtubeMembers": [],
-      "bilibili": null,
-      "bilibiliTitle": "",
+      "bilibili": "BV1RG4y1B79D",
+      "bilibiliTitle": "【鹿乃xLON/MKLNtic】翻唱《喷射战士3 BGM/蛮殻ミックスモダン》",
       "tmbox": null,
       "albums": [],
       "tracks": [],
@@ -6185,6 +6277,25 @@
       "archives": { "niconico": null, "tmbox": null }
     },
     {
+      "id": "2025-10-14-6d14fa",
+      "date": "2025-10-14",
+      "song": "数え切れないくらいの",
+      "originalArtist": "",
+      "kind": "game",
+      "with": "",
+      "niconico": null,
+      "youtube": ["RzXwd50xjd8"],
+      "youtubeMembers": [],
+      "bilibili": null,
+      "bilibiliTitle": "",
+      "tmbox": null,
+      "albums": ["メメントモリ Lament Collection Vol.4（2026）"],
+      "tracks": [],
+      "cover": null,
+      "gone": [],
+      "archives": { "niconico": null, "tmbox": null }
+    },
+    {
       "id": "2025-11-22-504c70",
       "date": "2025-11-22",
       "song": "Fairy Winking",
@@ -6485,12 +6596,12 @@
       "albums": [],
       "tracks": [],
       "cover": {
-        "url": "/media/works/030c13522370.jpg",
-        "width": 1280,
-        "height": 720,
+        "url": "/media/works/12b1f99a5bbb.jpg",
+        "width": 1920,
+        "height": 1080,
         "mimeType": "image/jpeg",
         "caption": null,
-        "sourceUrl": "https://www.youtube.com/watch?v=e6acfMolexU",
+        "sourceUrl": "https://www.bilibili.com/video/BV1CmHw6eEGE",
         "sourceLabel": null,
         "credit": null,
         "thirdParty": false

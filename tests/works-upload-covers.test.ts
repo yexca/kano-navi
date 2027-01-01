@@ -42,7 +42,7 @@ test("an upload takes the packaged cover of one of its own videos", async () => 
       return media
     },
   )
-  assert.deepEqual(read, ["投稿作品/covers/a.jpg"])
+  assert.deepEqual(read, ["uploads/covers/a.jpg"])
   assert.deepEqual(uploaded[0].cover, {
     media: media.name,
     width: 1280,

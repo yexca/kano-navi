@@ -3,7 +3,7 @@
 // keeps only a small thumbnail, the archived thumbnail of a deleted video, or
 // for a deleted niconico video without one, an image of a re-upload of it or
 // the illustration the video showed),
-// read from the optional 投稿作品/upload_covers.csv and packaged into
+// read from the optional uploads/upload_covers.csv and packaged into
 // data/works/ like release covers.
 import type { Upload, WorksMedia } from "../src/works/types.ts"
 
@@ -52,7 +52,7 @@ function uploadOfVideo(uploaded: Upload[], video: string) {
 /**
  * Gives each upload named in the table (`video`, `file`, `source_page`; the
  * collection also keeps `image_url` and a `note`, which are not published)
- * its packaged cover. The file lies in 投稿作品/covers/, the source page is
+ * its packaged cover. The file lies in uploads/covers/, the source page is
  * the page of one of the upload's own videos, and an upload has one cover.
  * A deleted niconico video may instead name a re-upload's page or an
  * illustration's page; its image is then a third-party copy.
@@ -86,7 +86,7 @@ export async function attachUploadCovers(
       throw new Error(
         `An upload cover's source is not its video's page: ${row.video}`,
       )
-    const media = await read(`投稿作品/${row.file}`)
+    const media = await read(`uploads/${row.file}`)
     upload.cover = {
       media: media.name,
       width: media.width,

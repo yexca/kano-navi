@@ -73,7 +73,7 @@ export function isBilibiliCover(raw: string) {
 }
 
 /**
- * The covers of `投稿作品/nico_covers.csv` (`niconico`, `cover_url`; the
+ * The covers of `uploads/nico_covers.csv` (`niconico`, `cover_url`; the
  * collection also keeps the re-upload it came from and a note, which are not
  * published), by niconico ID. Each video must be one of the uploads.
  */
