@@ -19,6 +19,10 @@
   link and every track. Featured On and Uploads have a year rail with a bar for
   each year's count (a strip at the top on a phone), and Uploads fit five
   columns on a desktop.
+- Works lists 318 uploads, checked through 2027-01-01: Kano's covers of
+  初めての恋が終わる時 by ryo(supercell) and EGOIST's
+  Departures～あなたにおくるアイの歌～ join it, each with its YouTube and
+  Bilibili video.
 - The Posts page opens faster the first time: its posts are requested as the
   page starts to load instead of after its code has arrived, they come 15 at a
   time instead of 30, the server has them ready soon after each update, and a

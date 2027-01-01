@@ -5547,5 +5547,37 @@
     "tmbox": null,
     "albums": [],
     "tracks": []
+  },
+  {
+    "id": "2026-12-19-b8b834",
+    "date": "2026-12-19",
+    "song": "初めての恋が終わる時",
+    "originalArtist": "ryo(supercell)",
+    "kind": "cover",
+    "with": "",
+    "niconico": null,
+    "youtube": ["kYnzIRLH6yg"],
+    "youtubeMembers": [],
+    "bilibili": "BV1ftUVz3EJp",
+    "bilibiliTitle": "鹿乃 翻唱《 初恋终结之时 / 初めての恋が終わる時 》",
+    "tmbox": null,
+    "albums": [],
+    "tracks": []
+  },
+  {
+    "id": "2026-12-24-077e3f",
+    "date": "2026-12-24",
+    "song": "Departures～あなたにおくるアイの歌～",
+    "originalArtist": "EGOIST",
+    "kind": "cover",
+    "with": "",
+    "niconico": null,
+    "youtube": ["1LwEa2L0tFU"],
+    "youtubeMembers": [],
+    "bilibili": "BV1BbUmzBEcd",
+    "bilibiliTitle": "鹿乃 翻唱《 Departures～あなたにおくるアイの歌～ 》",
+    "tmbox": null,
+    "albums": [],
+    "tracks": []
   }
 ]
