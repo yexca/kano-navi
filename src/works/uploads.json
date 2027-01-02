@@ -5682,5 +5682,21 @@
     "tmbox": null,
     "albums": [],
     "tracks": []
+  },
+  {
+    "id": "2027-01-02-6a6c60",
+    "date": "2027-01-02",
+    "song": "あんなに一緒だったのに",
+    "originalArtist": "See-Saw",
+    "kind": "cover",
+    "with": "",
+    "niconico": null,
+    "youtube": ["i91uy_I3BIk"],
+    "youtubeMembers": [],
+    "bilibili": "BV1Jt2GzvEFT",
+    "bilibiliTitle": "鹿乃 翻唱《 尽管我们曾经在一起 / あんなに一緒だったのに 》",
+    "tmbox": null,
+    "albums": [],
+    "tracks": []
   }
 ]

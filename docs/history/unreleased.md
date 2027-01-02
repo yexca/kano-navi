@@ -24,10 +24,11 @@
   link and every track. Featured On and Uploads have a year rail with a bar for
   each year's count (a strip at the top on a phone), and Uploads fit five
   columns on a desktop.
-- Works lists 323 uploads, checked through 2027-01-01: Kano's covers of
-  初めての恋が終わる時 by ryo(supercell) and EGOIST's
-  Departures～あなたにおくるアイの歌～ join it, each with its YouTube and
-  Bilibili video, as do 宝物はひとつだけあればいい（Special Ver.） and
+- Works lists 324 uploads, checked through 2027-01-02: Kano's covers of
+  初めての恋が終わる時 by ryo(supercell), EGOIST's
+  Departures～あなたにおくるアイの歌～ and See-Saw's あんなに一緒だったのに join
+  it, each with its YouTube and Bilibili video, as do
+  宝物はひとつだけあればいい（Special Ver.） and
   数え切れないくらいの from the game メメントモリ, and the deleted niconico
   covers うたうたいのうた (2011) and 如月アテンション (2012). The Japanese and
   Chinese versions of 海怪红色预警 are listed apart.
