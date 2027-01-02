@@ -37,7 +37,7 @@ export interface ArchiveRequest {
  * and earlyReads in scripts/vite-page-preload.ts; a change to it takes a new
  * key in post-archive.ts, whose stored page would not meet the next one.
  */
-export const timelinePageSizes = { posts: 15, videos: 30 } as const
+export const timelinePageSizes = { posts: 20, videos: 30 } as const
 
 /**
  * The page of a newest-first post or video timeline that holds a month's

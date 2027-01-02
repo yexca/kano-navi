@@ -61,11 +61,12 @@ function readPostArchiveIndex(result: any): PostArchiveIndex {
  * last few timelines from their newest post, for a week. A change to the
  * shape of either answer or to the posts' page size takes a new key.
  */
-export const POST_ARCHIVE_CACHE_KEY = "kano-post-archive-v3"
+export const POST_ARCHIVE_CACHE_KEY = "kano-post-archive-v4"
 /** Earlier keys, removed on the next write. */
 const POST_ARCHIVE_RETIRED_KEYS = [
   "kano-post-archive-v1",
   "kano-post-archive-v2",
+  "kano-post-archive-v3",
 ]
 const POST_ARCHIVE_STORED_TIMELINES = 3
 

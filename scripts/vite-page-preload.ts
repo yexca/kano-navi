@@ -40,9 +40,9 @@ export interface EarlyRead {
 export const earlyReads: Record<string, readonly EarlyRead[]> = {
   "/posts": [
     {
-      url: "/api/posts?page=1&pageSize=15",
+      url: "/api/posts?page=1&pageSize=20",
       unlessStored: {
-        key: "kano-post-archive-v3",
+        key: "kano-post-archive-v4",
         timeline: "posts:until:::",
         maxAgeMs: 7 * 24 * 60 * 60 * 1000,
       },

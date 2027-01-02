@@ -14,7 +14,7 @@ const (
 	// postPageSize is how many posts the posts page reads at a time. Keep in
 	// step with timelinePageSizes in src/dashboard/archive-query.ts: a page of
 	// another size is another read.
-	postPageSize = 15
+	postPageSize = 20
 	// postWarmInterval is how often the warmer reads the revision, which is
 	// the only signal that covers a write by another process.
 	postWarmInterval = 2 * time.Second

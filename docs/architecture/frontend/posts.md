@@ -29,7 +29,7 @@ without one shows a retry above the timeline, the same one when the items
 failed too. While another kind's index loads, the
 rail keeps the one it showed, faded. The items read through `useArchive`
 from the kind's timeline of
-[`/api/posts`](../public-api/calendar-and-archives.md#bounded-public-archives), 15 a page
+[`/api/posts`](../public-api/calendar-and-archives.md#bounded-public-archives), 20 a page
 (`timelinePageSizes` in `archive-query.ts`), following the index's
 revision, as the video dialog reads its own: the newest posts read alongside
 the index, both [ahead of the page's code](request-ownership.md), a chosen month waits for this visit's index and starts the
@@ -42,7 +42,7 @@ is already loaded scrolls into view instead.
 
 The page keeps its last reads, so a return opens on them. The document keeps
 each kind's month index and the last timeline as loaded; `localStorage`
-(`kano-post-archive-v3`) keeps each kind's index and the first page of the
+(`kano-post-archive-v4`) keeps each kind's index and the first page of the
 last three timelines from their newest item, each for a week. A timeline opens
 on a kept run of the same kind, account and start without a read. Post pages carry
 no time-derived fields, so the run is read again only when this visit's index

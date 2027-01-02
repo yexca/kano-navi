@@ -41,7 +41,7 @@
   On, seven of which now link to the page their cover came from. The upload 奏
   has a larger cover too.
 - The Posts page opens faster the first time: its posts are requested as the
-  page starts to load instead of after its code has arrived, they come 15 at a
+  page starts to load instead of after its code has arrived, they come 20 at a
   time instead of 30, the server has them ready soon after each update, and a
   phone draws the ones on screen before it lays out the rest.
 - The Posts page asks for older posts well before you reach the end, so a fast

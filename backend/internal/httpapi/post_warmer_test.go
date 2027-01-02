@@ -9,7 +9,7 @@ import (
 )
 
 // The posts page's opening reads as the browser sends them.
-var openingPaths = []string{"/api/posts?page=1&pageSize=15", "/api/posts/months", "/api/posts?page=2&pageSize=15"}
+var openingPaths = []string{"/api/posts?page=1&pageSize=20", "/api/posts/months", "/api/posts?page=2&pageSize=20"}
 
 // keptReads counts the prepared reads of a revision.
 func keptReads(cache *postReadCache, revision int64) int {

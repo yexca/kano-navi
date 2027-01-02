@@ -135,7 +135,7 @@ function openAt(address: string, stored: Record<string, unknown> = {}) {
   return { sent, window }
 }
 
-const postReads = ["/api/posts?page=1&pageSize=15", "/api/posts/months"]
+const postReads = ["/api/posts?page=1&pageSize=20", "/api/posts/months"]
 
 test("the posts page's first reads leave with index.html", async () => {
   assert.deepEqual(openAt("/posts").sent, postReads)
@@ -144,7 +144,7 @@ test("the posts page's first reads leave with index.html", async () => {
   // address with a query asks for something else.
   const day = 24 * 60 * 60 * 1000
   const kept = (key: string, days: number) => ({
-    "kano-post-archive-v3": {
+    "kano-post-archive-v4": {
       timelines: [{ key, savedAt: Date.now() - days * day }],
     },
   })
@@ -156,7 +156,7 @@ test("the posts page's first reads leave with index.html", async () => {
   for (const stored of [
     kept("posts:until:::", 8),
     kept("posts:until::::reply", 1),
-    { "kano-post-archive-v3": {} },
+    { "kano-post-archive-v4": {} },
   ])
     assert.deepEqual(openAt("/posts", stored).sent, postReads)
   for (const address of ["/", "/works", "/posts?kind=reply", "/admin"])
