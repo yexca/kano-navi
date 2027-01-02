@@ -53,7 +53,7 @@ import {
   type Order,
 } from "./works-controls"
 import { WORKS_COVER_SIZES } from "./works-media"
-import { YearRail, yearId } from "./year-rail"
+import { YearRail, useLinkedYear, yearId } from "./year-rail"
 
 const uploads = data as Upload[]
 
@@ -382,6 +382,7 @@ function UploadLinks({
 
 export function UploadsView() {
   const { t } = useAppSettings()
+  useLinkedYear()
   const status = useWorksUploads()
   const overlay = status.state === "ready" ? status.overlay : undefined
   const stored = overlay?.uploads

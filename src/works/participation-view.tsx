@@ -22,7 +22,7 @@ import {
   type Order,
 } from "./works-controls"
 import { WORKS_COVER_SIZES, WorksCoverImage } from "./works-media"
-import { YearRail, yearId } from "./year-rail"
+import { YearRail, useLinkedYear, yearId } from "./year-rail"
 
 const releases = data as ParticipationRelease[]
 
@@ -194,6 +194,7 @@ export function ParticipationView({
   onOpenCovers: OpenCovers
 }) {
   const { t } = useAppSettings()
+  useLinkedYear()
   const [filter, setFilter] = useState<RoleFilter>("all")
   const [query, setQuery] = useState("")
   const [order, setOrder] = useState<Order>("newest")

@@ -13,6 +13,22 @@ const PREFIX = "works-year-"
 export const yearId = (year: string) => `${PREFIX}${year}`
 
 /**
+ * Goes to the year the address names once the section has loaded, since that
+ * is after the page; a reload keeps the position it remembers. The section
+ * calls it, not the rail, which comes back after every search that matched
+ * nothing.
+ */
+export function useLinkedYear() {
+  useEffect(() => {
+    if (window.history.state?.kanoScroll > 0) return
+    if (!window.location.hash.startsWith(`#${PREFIX}`)) return
+    fragmentTarget(window.location.hash)?.scrollIntoView({
+      behavior: "instant",
+    })
+  }, [])
+}
+
+/**
  * Every year of a section, in the list's order, with a bar for how many
  * records it shows. A year jumps to its records; one the filters empty stays
  * in place without a link.
@@ -33,15 +49,6 @@ export function YearRail({
     groups.map((group) => group.year),
     PREFIX,
   )
-  // The section loads after the page, so an address naming a year finds it
-  // only here; a reload keeps the position it remembers.
-  useEffect(() => {
-    if (window.history.state?.kanoScroll > 0) return
-    if (!window.location.hash.startsWith(`#${PREFIX}`)) return
-    fragmentTarget(window.location.hash)?.scrollIntoView({
-      behavior: "instant",
-    })
-  }, [])
   return (
     <nav className="works-rail" aria-label={t("works.jumpYear")}>
       <ol>

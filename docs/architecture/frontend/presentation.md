@@ -58,8 +58,9 @@ when a visitor switches sections, and `?release=<id>` opens that release's
 sheet once and is then dropped from the address; the personal works build with the page,
 and the participation and upload sections are their own chunks that load
 the first time they show, with a retry on failure. Their year rail
-(`year-rail.tsx`) links to a fragment for each year and goes to the year the
-address names once the section has loaded; switching sections drops the
+(`year-rail.tsx`) links to a fragment for each year, and the section goes to
+the year the address names as it opens (`useLinkedYear`), not again when a
+search or filter brings the rail back; switching sections drops the
 fragment. The year being read comes from `src/lib/use-active-year.ts`, which
 Journey's year map shares. The side the trilogy
 scene shows is kept in `localStorage` (`kano-works-trilogy-side`). A release opens in a
